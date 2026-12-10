@@ -7,6 +7,7 @@ import {
   disconnectClashByIdAPI,
   fetchClashVersion,
   fetchHonkStatsAPI,
+  fetchOneSmartGroupWeightsAPI,
   fetchProxiesAPI,
   fetchProxyGroupLatencyAPI,
   fetchProxyLatencyAPI,
@@ -20,6 +21,7 @@ import {
   flushSmartGroupWeightsAPI,
   getConfigsAPI,
   getStorageAPI,
+  isMissingClashEndpoint,
   patchConfigsAPI,
   probeClashChannel,
   proxyProviderHealthCheckAPI,
@@ -28,6 +30,7 @@ import {
   restartCoreAPI,
   selectProxyAPI,
   setStorageAPI,
+  SmartWeightsUnsupportedError,
   toggleRuleDisabledAPI,
   toggleRuleDisabledRefindAPI,
   updateGeoDataAPI,
@@ -38,8 +41,10 @@ import {
 } from '@/api/clash'
 import { proxyMap } from '@/assembly/proxies/state'
 import { PROXY_TYPE } from '@/constant'
-import type { ClashConnectionRawMessage, Connection, Log } from '@/types'
+import { activeBackend } from '@/store/setup'
+import type { Backend, ClashConnectionRawMessage, Connection, Log, NodeRank } from '@/types'
 import { head } from 'lodash'
+import pLimit from 'p-limit'
 import { shallowRef, watch } from 'vue'
 import type {
   ConnectionAccessor,
@@ -151,6 +156,46 @@ const subscribeConnections = (): Stream<ConnectionsPayload> => {
   }
 }
 
+const readOptionalClashApi = async <T>(read: Promise<T>) => {
+  try {
+    return await read
+  } catch (error) {
+    if (!isMissingClashEndpoint(error)) throw error
+  }
+}
+
+const withoutBulkSmartWeights = new WeakSet<Backend>()
+const smartWeightLimit = pLimit(3)
+
+const fetchCompatibleSmartWeights = async (): Promise<Record<string, NodeRank[]>> => {
+  const backend = activeBackend.value
+  if (!backend) return {}
+
+  if (!withoutBulkSmartWeights.has(backend)) {
+    const bulk = await readOptionalClashApi(fetchSmartWeightsAPI())
+    if (bulk) return bulk.data.weights ?? {}
+    withoutBulkSmartWeights.add(backend)
+  }
+
+  const groups = Object.values(proxyMap.value)
+    .filter((proxy) => proxy.type?.toLowerCase() === PROXY_TYPE.Smart)
+    .map((proxy) => proxy.name)
+  const weights = await Promise.all(
+    groups.map(async (group) => {
+      return smartWeightLimit(async () => {
+        if (activeBackend.value !== backend) return undefined
+        const result = await readOptionalClashApi(fetchOneSmartGroupWeightsAPI(group))
+        return result ? ([group, result.data.weights ?? []] as const) : undefined
+      })
+    }),
+  )
+  const available = weights.filter((entry) => entry !== undefined)
+  if (groups.length && !available.length && activeBackend.value === backend) {
+    throw new SmartWeightsUnsupportedError('Smart weights endpoints are not available')
+  }
+  return Object.fromEntries(available)
+}
+
 export const clashDriver: Driver = {
   type: 'clash',
 
@@ -175,12 +220,12 @@ export const clashDriver: Driver = {
     fetch: async () => {
       const [proxyRes, providerRes] = await Promise.all([
         fetchProxiesAPI(),
-        fetchProxyProviderAPI(),
+        readOptionalClashApi(fetchProxyProviderAPI()),
       ])
 
       return {
         proxies: proxyRes.data.proxies,
-        providers: Object.values(providerRes.data.providers).filter(
+        providers: Object.values(providerRes?.data.providers ?? {}).filter(
           (provider) => provider.name !== 'default' && provider.vehicleType !== 'Compatible',
         ),
       }
@@ -195,13 +240,16 @@ export const clashDriver: Driver = {
       (await fetchProxyGroupLatencyAPI(group, url, timeout)).data,
     updateProvider: (name) => done(updateProxyProviderAPI(name)),
     healthCheckProvider: (name) => done(proxyProviderHealthCheckAPI(name)),
-    fetchSmartWeights: async () => (await fetchSmartWeightsAPI()).data.weights,
+    fetchSmartWeights: fetchCompatibleSmartWeights,
     flushSmartWeights: () => done(flushSmartGroupWeightsAPI()),
   },
 
   rules: {
     fetch: async () => {
-      const [ruleRes, providerRes] = await Promise.all([fetchRulesAPI(), fetchRuleProvidersAPI()])
+      const [ruleRes, providerRes] = await Promise.all([
+        fetchRulesAPI(),
+        readOptionalClashApi(fetchRuleProvidersAPI()),
+      ])
 
       return {
         rules: ruleRes.data.rules.map((rule) => {
@@ -212,7 +260,7 @@ export const clashDriver: Driver = {
             proxy: proxy.startsWith('route(') ? proxy.slice(6, -1) : proxy,
           }
         }),
-        providers: Object.values(providerRes.data.providers),
+        providers: Object.values(providerRes?.data.providers ?? {}),
       }
     },
     updateProvider: (name) => done(updateRuleProviderAPI(name)),

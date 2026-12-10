@@ -8,7 +8,7 @@ import { autoUpgradeDashboard } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import type { Backend } from '@/types'
 import { computed, nextTick, ref } from 'vue'
-import { core, Core, resetCore } from './backend'
+import { can, core, Core, resetCore } from './backend'
 import { fetchCapabilities, resetCapabilities } from './capabilities'
 import { driver } from './driver'
 
@@ -29,14 +29,19 @@ export const backendProbe = ref<BackendProbe | undefined>()
 const detectCore = (versionString: string): Core => {
   if (/\bhonk\b/i.test(versionString)) return Core.Honk
   if (activeBackend.value?.type === 'dae') return Core.Dae
+  if (/prizrak/i.test(versionString)) return Core.Prizrak
   if (!versionString) return Core.Unknown
-  return Core.Mihomo
+  return /\bmihomo\b/i.test(versionString) ? Core.Mihomo : Core.ClashCompatible
 }
 
 export const coreBrand = computed(() => {
   switch (core.value) {
     case Core.Honk:
       return { logo: HonkLogo, url: 'https://github.com/Glassyiris/honk' }
+    case Core.ClashCompatible:
+      return { logo: MetacubexLogo, url: 'https://wiki.metacubex.one/en/api/' }
+    case Core.Prizrak:
+      return { logo: MetacubexLogo, url: 'https://core.prizrak.app/' }
     case Core.Dae:
       return { logo: DaeLogo, url: 'https://github.com/daeuniverse/dae' }
     default:
@@ -136,7 +141,7 @@ export const checkUIUpdate = async () => {
 
     isUIUpdateAvailable.value = Boolean(tag_name && tag_name !== `v${zashboardVersion.value}`)
 
-    if (isUIUpdateAvailable.value && autoUpgradeDashboard.value) {
+    if (isUIUpdateAvailable.value && autoUpgradeDashboard.value && can('dashboardUpgrade')) {
       upgradeUI().catch(() => {})
     }
   } catch {

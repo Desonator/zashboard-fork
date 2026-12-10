@@ -13,6 +13,7 @@ export type Backend = {
   username?: string
   uuid: string
   label?: string
+  managedBy?: 'asclash'
   disableUpgradeCore?: boolean
   disableTunMode?: boolean
 }

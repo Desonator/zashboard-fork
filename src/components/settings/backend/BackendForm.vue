@@ -65,6 +65,18 @@
       />
     </div>
 
+    <label
+      v-if="!isDae"
+      class="flex items-center gap-2 text-sm"
+    >
+      <input
+        v-model="asclashManaged"
+        type="checkbox"
+        class="toggle toggle-sm"
+      />
+      {{ $t('asclashManaged') }}
+    </label>
+
     <div
       v-if="isPasswordMode"
       class="flex flex-col gap-1"
@@ -112,6 +124,13 @@ const backendTypeOptions = [
 ]
 
 const isDae = computed(() => model.value.type === 'dae')
+const asclashManaged = computed({
+  get: () => model.value.managedBy === 'asclash',
+  set: (value: boolean) => {
+    if (value) model.value.managedBy = 'asclash'
+    else delete model.value.managedBy
+  },
+})
 
 const authMode = ref<DaeAuthMode | ''>('')
 const setupRequired = ref(false)
@@ -163,5 +182,6 @@ watchDebounced(
 
 const setBackendType = (type: BackendType) => {
   model.value = { ...model.value, type }
+  if (type !== 'clash') delete model.value.managedBy
 }
 </script>

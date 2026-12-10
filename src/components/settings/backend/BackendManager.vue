@@ -233,6 +233,7 @@ watch(
       password: backend.password,
       ...(backend.username ? { username: backend.username } : {}),
       label: backend.label || '',
+      ...(backend.managedBy ? { managedBy: backend.managedBy } : {}),
       disableUpgradeCore: backend.disableUpgradeCore || false,
       disableTunMode: backend.disableTunMode || false,
     }

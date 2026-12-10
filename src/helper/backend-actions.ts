@@ -1,4 +1,4 @@
-import { can } from '@/assembly/backend'
+import { can, isAsclashManaged } from '@/assembly/backend'
 import {
   fetchConfigs,
   flushDNSCache,
@@ -172,7 +172,7 @@ export const backendActions = computed<BackendAction[]>(() => {
     })
   }
 
-  if (hasSmartGroup.value) {
+  if (!isAsclashManaged.value && hasSmartGroup.value) {
     actions.push({
       key: k.flushSmartWeights,
       label: 'flushSmartWeights',
