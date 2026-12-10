@@ -22,6 +22,11 @@
   >
     <template v-if="isRuleTable">
       <RulesCtrl />
+      <ProviderTransportNotice
+        v-if="rulesTabShow === RULE_TAB_TYPE.PROVIDER"
+        feature="ruleProviders"
+        class="mx-3 mt-2 shrink-0"
+      />
       <RulesTable />
     </template>
     <template v-else-if="!isVirtualScroller">
@@ -31,6 +36,10 @@
         :style="padding"
       >
         <template v-if="rulesTabShow === RULE_TAB_TYPE.PROVIDER">
+          <ProviderTransportNotice
+            feature="ruleProviders"
+            class="mb-2"
+          />
           <div class="flex flex-col gap-2">
             <div
               v-for="(ruleProvider, index) in renderRulesProvider"
@@ -82,6 +91,7 @@
 <script setup lang="ts">
 import { renderRules, renderRulesProvider, rulesTabShow } from '@/store/rules'
 import VirtualScroller from '@/components/common/VirtualScroller.vue'
+import ProviderTransportNotice from '@/components/common/ProviderTransportNotice.vue'
 import RulesCtrl from '@/components/controls/RulesCtrl'
 import RuleCard from '@/components/rules/RuleCard.vue'
 import RuleProvider from '@/components/rules/RuleProvider.vue'

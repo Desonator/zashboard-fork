@@ -162,13 +162,41 @@ try {
         historyText,
         russian ? /Текущая доступность неизвестна/ : /not a current reachability check/i,
       )
-      assert.match(historyText, russian ? /Последняя проверка не прошла/ : /Last check failed/)
+      assert.doesNotMatch(historyText, /Последняя проверка не прошла|Last check failed/)
+      const failedSample = await page.evaluate(`(() => {
+        const panel = ${getTooltip('latency-history')}
+        const failure = panel.querySelector('[data-measurement-sample] .text-error')
+        const sample = failure.closest('[data-measurement-sample]')
+        const stamp = sample.querySelector('time')
+        const firstTextRect = (element) => {
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          return range.getClientRects()[0].toJSON()
+        }
+        return {
+          text: failure.textContent,
+          stamp: stamp.textContent,
+          date: firstTextRect(stamp),
+          result: firstTextRect(failure),
+          hasTransfer: !!sample.querySelector('[data-measurement-transfer]'),
+        }
+      })()`)
+      assert.equal(failedSample.text, russian ? 'Сбой' : 'Failed')
+      assert.match(failedSample.stamp, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+      assert.ok(
+        Math.abs(failedSample.date.top - failedSample.result.top) <= 1,
+        JSON.stringify(failedSample),
+      )
+      assert.ok(failedSample.result.left > failedSample.date.right, JSON.stringify(failedSample))
+      assert.equal(failedSample.hasTransfer, false)
       const transfer = await page.evaluate(`(() => {
         const status = ${getTooltip('latency-history')}.querySelector('[data-measurement-transfer]')
         return {
           sample: status.closest('[data-measurement-sample]')?.innerText,
           text: status.innerText,
           indent: parseFloat(getComputedStyle(status).paddingInlineStart),
+          belowTimestamp: status.getBoundingClientRect().top >=
+            status.closest('[data-measurement-sample]').querySelector('time').getBoundingClientRect().bottom - 1,
         }
       })()`)
       assert.match(transfer.sample, /12351 ms/)
@@ -176,7 +204,7 @@ try {
         transfer.text.replace(/\s+/g, ' ').trim(),
         russian ? 'Передача данных: не удалась' : 'Data transfer: failed',
       )
-      assert.ok(transfer.indent > 0)
+      assert.ok(transfer.indent > 0 && transfer.belowTimestamp)
       assert.equal(await page.evaluate(`document.querySelector('${historyBadge}').title`), '')
       assert.ok(
         await page.evaluate(`(() => {

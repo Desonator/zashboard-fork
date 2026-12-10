@@ -119,7 +119,7 @@ const handlerHistoryTip = (event: Event) => {
   samples.forEach((item, index) => {
     const result = measurementText(
       item.delay === NOT_CONNECTED
-        ? t('freshnessCheckFailed')
+        ? t('latencyHistorySampleFailed')
         : Number.isFinite(item.delay) && item.delay > 0
           ? `${item.delay} ms`
           : t('noData'),

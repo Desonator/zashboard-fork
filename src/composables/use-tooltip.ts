@@ -6,23 +6,23 @@ let appContent: HTMLElement
 let tippyInstance: Instance | null = null
 let currentTarget: HTMLElement | null = null
 
+type TooltipOptions = Partial<Omit<Props, 'allowHTML' | 'ignoreAttributes' | 'content'>>
+
 export const useTooltip = () => {
   if (!appContent) {
     appContent = document.getElementById('app-content')!
   }
 
-  const showTip = (event: Event, content: string | HTMLElement, config: Partial<Props> = {}) => {
+  const showTip = (event: Event, content: string | HTMLElement, config: TooltipOptions = {}) => {
     if (currentTarget === event.currentTarget) {
       return
     }
 
     tippyInstance?.destroy()
     tippyInstance = tippy(event.currentTarget as HTMLElement, {
-      content,
       placement: 'top',
       animation: 'scale',
       appendTo: appContent,
-      allowHTML: true,
       showOnCreate: true,
       onHidden: () => {
         tippyInstance?.destroy()
@@ -47,6 +47,10 @@ export const useTooltip = () => {
         ],
       },
       ...config,
+      // Rich panels provide real DOM nodes; strings always remain plain text.
+      content,
+      allowHTML: false,
+      ignoreAttributes: true,
     })
 
     currentTarget = event.currentTarget as HTMLElement

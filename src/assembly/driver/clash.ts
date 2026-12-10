@@ -42,17 +42,27 @@ import {
 import { proxyMap } from '@/assembly/proxies/state'
 import { PROXY_TYPE } from '@/constant'
 import { observeProviderRequest, type ProviderFeature } from '@/store/backend-diagnostics'
+import { rejectedClashBackend } from '@/store/backend-link'
 import { activeBackend } from '@/store/setup'
-import type { Backend, ClashConnectionRawMessage, Connection, Log, NodeRank } from '@/types'
+import type {
+  Backend,
+  ClashConnectionRawMessage,
+  Connection,
+  Log,
+  NodeRank,
+  ProxyProvider,
+  RuleProvider,
+} from '@/types'
 import { head } from 'lodash'
 import pLimit from 'p-limit'
 import { shallowRef, watch } from 'vue'
 import type {
   ConnectionAccessor,
+  ConnectionFeed,
+  ConnectionFeedState,
   ConnectionsPayload,
   Driver,
   MemorySample,
-  Stream,
   TrafficSample,
 } from './types'
 
@@ -130,28 +140,60 @@ const accessor: ConnectionAccessor = {
   smartBlock: (connection) => asClash(connection).metadata.smartBlock,
 }
 
-const subscribeConnections = (onDisconnect?: () => void): Stream<ConnectionsPayload> => {
+const CONNECTION_FEED_TIMEOUT = 8000
+
+const subscribeConnections = (onDisconnect?: () => void): ConnectionFeed => {
   const ws = createClashWebSocket<{
-    connections: ClashConnectionRawMessage[]
+    connections: ClashConnectionRawMessage[] | null
     downloadTotal: number
     uploadTotal: number
-  }>('connections', undefined, onDisconnect)
+  }>('connections')
   const data = shallowRef<ConnectionsPayload>()
+  const state = shallowRef<ConnectionFeedState>('connecting')
+  let hasSnapshot = false
+  let watchdog: ReturnType<typeof setTimeout> | undefined
 
-  const unwatch = watch(ws.data, (raw) => {
-    if (!raw) return
+  const watchForSample = () => {
+    clearTimeout(watchdog)
+    watchdog = setTimeout(() => {
+      state.value = 'unavailable'
+    }, CONNECTION_FEED_TIMEOUT)
+  }
+  watchForSample()
 
+  const unwatchData = watch(ws.data, (raw) => {
+    if (!raw || (raw.connections !== null && !Array.isArray(raw.connections))) return
+    hasSnapshot = true
     data.value = {
       connections: raw.connections ?? [],
       downloadTotal: raw.downloadTotal,
       uploadTotal: raw.uploadTotal,
     }
+    state.value = 'live'
+    watchForSample()
   })
+
+  const unwatchSocket = watch(
+    ws.socketState,
+    (socketState) => {
+      if (socketState === 'open') watchForSample()
+      if (socketState !== 'unavailable') return
+      clearTimeout(watchdog)
+      state.value = 'unavailable'
+      // The first failed handshake should not tear down the healthy HTTP session.
+      if (hasSnapshot) onDisconnect?.()
+      hasSnapshot = false
+    },
+    { flush: 'sync' },
+  )
 
   return {
     data,
+    state,
     close: () => {
-      unwatch()
+      clearTimeout(watchdog)
+      unwatchData()
+      unwatchSocket()
       ws.close()
     },
   }
@@ -168,28 +210,38 @@ const readOptionalClashApi = async <T>(read: Promise<T>) => {
 const readProviders = async <T>(
   feature: ProviderFeature,
   read: () => Promise<{ data: { providers: Record<string, T> } }>,
+  cache: WeakMap<Backend, T[]>,
   include: (provider: T) => boolean = () => true,
 ) => {
-  const report = observeProviderRequest(feature, activeBackend.value)
+  const backend = activeBackend.value
+  const report = observeProviderRequest(feature, backend)
+  const unavailable = () => {
+    const previous = (backend && cache.get(backend)) || []
+    report('unavailable', previous.length > 0)
+    return previous
+  }
   try {
     const response = await readOptionalClashApi(read())
     if (!response) {
-      report('unsupported')
+      if (report('unsupported') && backend) cache.delete(backend)
       return []
     }
     const value = response.data?.providers
     if (!value || Array.isArray(value) || typeof value !== 'object') {
-      report('unavailable')
-      return []
+      return unavailable()
     }
     const providers = Object.values(value).filter(include)
-    report(providers.length ? 'ready' : 'empty')
+    if (report(providers.length ? 'ready' : 'empty') && backend) cache.set(backend, providers)
     return providers
   } catch (error) {
-    report('unavailable')
-    throw error
+    // Authorization failure must still stop the session, unlike a provider-only outage.
+    if (backend && rejectedClashBackend.value === backend) throw error
+    return unavailable()
   }
 }
+
+const proxyProviderSnapshots = new WeakMap<Backend, ProxyProvider[]>()
+const ruleProviderSnapshots = new WeakMap<Backend, RuleProvider[]>()
 
 const withoutBulkSmartWeights = new WeakSet<Backend>()
 const smartWeightLimit = pLimit(3)
@@ -250,6 +302,7 @@ export const clashDriver: Driver = {
         readProviders(
           'proxyProviders',
           fetchProxyProviderAPI,
+          proxyProviderSnapshots,
           (provider) => provider.name !== 'default' && provider.vehicleType !== 'Compatible',
         ),
       ])
@@ -277,7 +330,7 @@ export const clashDriver: Driver = {
     fetch: async () => {
       const [ruleRes, providers] = await Promise.all([
         fetchRulesAPI(),
-        readProviders('ruleProviders', fetchRuleProvidersAPI),
+        readProviders('ruleProviders', fetchRuleProvidersAPI, ruleProviderSnapshots),
       ])
 
       return {

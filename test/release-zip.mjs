@@ -29,6 +29,8 @@ try {
     'connection-route.mjs',
     'asclash-luci.mjs',
     'backend-diagnostics.mjs',
+    'connections-feed.mjs',
+    'plain-text-browser.mjs',
     'data-freshness.mjs',
     'data-freshness-browser.mjs',
     'measurement-tooltip-browser.mjs',

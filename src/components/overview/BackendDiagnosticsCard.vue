@@ -13,6 +13,8 @@
       </dd>
       <dt class="text-base-content/65">{{ $t('diagCoreApi') }}</dt>
       <dd data-testid="diag-core-api">{{ $t('diagCore_' + backendDiagnostics.coreResponse) }}</dd>
+      <dt class="text-base-content/65">{{ $t('diagConnectionFeed') }}</dt>
+      <dd data-testid="diag-connection-feed">{{ $t('diagFeed_' + connectionFeedState) }}</dd>
       <dt class="text-base-content/65">{{ $t('diagLastAnswer') }}</dt>
       <dd>{{ time(backendDiagnostics.lastAnsweredAt) }}</dd>
       <dt class="text-base-content/65">{{ $t('diagProxyProviders') }}</dt>
@@ -61,6 +63,7 @@
 
 <script setup lang="ts">
 import { isAsclashManaged } from '@/assembly/backend'
+import { connectionFeedState } from '@/assembly/connections'
 import { smartWeightsStatus } from '@/assembly/proxies/smart'
 import { proxyMap } from '@/assembly/proxies/state'
 import { backendProbe, diagnosticCoreName } from '@/assembly/version'

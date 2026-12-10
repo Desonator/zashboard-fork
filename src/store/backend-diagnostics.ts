@@ -6,7 +6,11 @@ import { shallowRef, watch } from 'vue'
 export type CoreResponseState = 'unknown' | 'reachable' | 'unreachable' | 'unauthorized'
 export type ProviderFeature = 'proxyProviders' | 'ruleProviders'
 export type DiagnosticState = 'idle' | 'ready' | 'empty' | 'unsupported' | 'unavailable'
-export type DiagnosticEntry = { state: DiagnosticState; checkedAt: number | null }
+export type DiagnosticEntry = {
+  state: DiagnosticState
+  checkedAt: number | null
+  usingCache?: boolean
+}
 type SessionEvent = { state: 'interrupted' | 'restored'; at: number }
 
 const newDiagnostics = () => ({
@@ -67,18 +71,19 @@ export const recordSessionConnection = (backend: Backend, online: boolean) => {
 export const observeProviderRequest = (feature: ProviderFeature, backend: Backend | undefined) => {
   const request = ++providerRequestId[feature]
   const epoch = backendLinkEpoch
-  return (state: DiagnosticState) => {
+  return (state: DiagnosticState, usingCache = false) => {
     if (
       !backend ||
       activeBackend.value !== backend ||
       epoch !== backendLinkEpoch ||
       request !== providerRequestId[feature]
     )
-      return
+      return false
     const old = backendDiagnostics.value
     backendDiagnostics.value = {
       ...old,
-      providers: { ...old.providers, [feature]: { state, checkedAt: Date.now() } },
+      providers: { ...old.providers, [feature]: { state, checkedAt: Date.now(), usingCache } },
     }
+    return true
   }
 }

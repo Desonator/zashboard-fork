@@ -7,7 +7,7 @@ import { serveDirectory } from './lib/static-server.mjs'
 import { createMockServer } from './mock-server.mjs'
 
 const assetServer = await serveDirectory(DIST_DIR, { mountPath: '/ui/' })
-let providerError = false
+let providerMode = 'missing'
 let versionOffline = false
 let connectionStreams = 0
 const json = (res, code, body) => {
@@ -31,7 +31,10 @@ const mock = await createMockServer({
         versionOffline ? {} : { version: 'Prizrak fixture' },
       )
     }
-    if (path === '/providers/proxies') return json(res, providerError ? 503 : 404, {})
+    if (path === '/providers/proxies') {
+      if (providerMode === 'ready') return json(res, 200, { providers: mock.providers })
+      return json(res, providerMode === 'failed' ? 503 : 404, {})
+    }
     if (path === '/providers/rules') return json(res, 200, { providers: {} })
     return false
   },
@@ -93,6 +96,24 @@ try {
 
   await until(() => connectionStreams > 0, 'initial connection stream did not open')
 
+  // Cache a successful provider result from the actual Proxies view before the outage.
+  providerMode = 'ready'
+  await page.evaluate("location.hash = '/proxies'")
+  const providerTab = `[...document.querySelectorAll('button')].find(item => /Proxy provider/i.test(item.textContent))`
+  await until(() => page.evaluate(`!!(${providerTab})`), 'providers did not become available')
+  await page.evaluate("location.hash = '/overview'")
+  await until(() => visible(normalPanel), 'overview not visible after provider load')
+  await page.evaluate(`document.querySelector('${normalPanel}').open = true`)
+  await until(
+    async () => (await value(normalPanel, 'diag-proxy-providers'))?.startsWith('Available'),
+    'provider success not observed',
+  )
+
+  await until(
+    async () => (await value(normalPanel, 'diag-connection-feed')) === 'Receiving data',
+    'initial connection feed did not receive data',
+  )
+
   // Kill the stream and simulate the controller briefly going offline.
   versionOffline = true
   mock.dropStreams()
@@ -123,21 +144,37 @@ try {
     ],
   ])
 
-  // The core can reply while one provider endpoint still fails.
-  providerError = true
+  // The core and the live data must recover even while an optional provider fails.
+  const streamsBeforeRecovery = connectionStreams
+  providerMode = 'failed'
   versionOffline = false
   await until(
-    async () =>
-      (await value(offlinePanel, 'diag-core-api')) === 'Responding' &&
-      (await value(offlinePanel, 'diag-proxy-providers'))?.startsWith('Request failed'),
-    'core and provider failures are not separated',
+    async () => !(await visible(offlinePanel)),
+    'provider fault blocked dashboard recovery',
   )
-  providerError = false
-  await until(async () => !(await visible(offlinePanel)), 'dashboard did not recover')
+  await until(
+    async () =>
+      (await value(normalPanel, 'diag-core-api')) === 'Responding' &&
+      (await value(normalPanel, 'diag-proxy-providers'))?.startsWith('Request failed') &&
+      (await value(normalPanel, 'diag-connection-feed')) === 'Receiving data',
+    'core, provider and flow statuses are not independent',
+  )
+  assert.ok(connectionStreams > streamsBeforeRecovery)
   await until(async () => {
     const rows = await value(normalPanel, 'diag-events')
     return rows?.includes('Dashboard reconnected') && rows.includes('Dashboard lost its connection')
   }, 'session event history is incomplete')
+  await page.evaluate("location.hash = '/proxies'")
+  await until(() => page.evaluate(`!!(${providerTab})`), 'cached providers were dropped')
+  await page.evaluate(`(${providerTab}).click()`)
+  await until(
+    () =>
+      page.evaluate(
+        `document.querySelector('[data-testid=provider-transport-proxyProviders]')?.innerText.includes('Showing the last received data')`,
+      ),
+    'cached provider data was not labelled as such',
+  )
+  assert.equal(await visible(offlinePanel), false)
   console.log('✓ Core vs provider status, reconnection history, and local LuCI link settings')
 } finally {
   await page.close()

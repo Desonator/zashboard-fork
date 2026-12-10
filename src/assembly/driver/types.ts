@@ -21,6 +21,12 @@ export interface Stream<T> {
   close: () => void
 }
 
+export type ConnectionFeedState = 'idle' | 'connecting' | 'live' | 'unavailable'
+
+export interface ConnectionFeed extends Stream<ConnectionsPayload> {
+  state?: ShallowRef<ConnectionFeedState>
+}
+
 export interface Subscription {
   close: () => void
 }
@@ -154,7 +160,7 @@ export interface LogsDriver {
 
 export interface ConnectionsDriver {
   accessor: ConnectionAccessor
-  subscribe(onDisconnect?: () => void): Stream<ConnectionsPayload>
+  subscribe(onDisconnect?: () => void): ConnectionFeed
   disconnect(id: string): Promise<void>
   disconnectAll(filter?: ConnectionsFilter): Promise<void>
   block(id: string): Promise<void>

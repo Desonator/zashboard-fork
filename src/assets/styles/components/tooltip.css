@@ -89,6 +89,17 @@
   padding-inline-start: 0.75em;
 }
 
+/* Keep a latency result next to its timestamp, even if the date must wrap. */
+.measurement-tooltip-row[data-measurement-sample] {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, max-content);
+  align-items: first baseline;
+}
+
+[data-measurement-sample] > .measurement-tooltip-status {
+  grid-column: 1 / -1;
+}
+
 .measurement-tooltip-muted,
 .measurement-tooltip-time {
   @apply text-base-content/65;

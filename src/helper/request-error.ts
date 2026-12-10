@@ -11,11 +11,13 @@ export const getRequestErrorMessage = (error: unknown): string => {
     const data = error.response?.data
     const nested = data?.error
 
-    if (nested?.message) {
-      return nested.code ? `${nested.message} (${nested.code})` : nested.message
+    if (typeof nested?.message === 'string' && nested.message) {
+      return typeof nested.code === 'string' && nested.code
+        ? `${nested.message} (${nested.code})`
+        : nested.message
     }
 
-    return data?.message || error.message
+    return typeof data?.message === 'string' && data.message ? data.message : error.message
   }
 
   if (error instanceof Error) {
@@ -27,11 +29,17 @@ export const getRequestErrorMessage = (error: unknown): string => {
 
 export const notifyRequestError = (error: unknown, key?: string) => {
   const message = getRequestErrorMessage(error)
-  const url = axios.isAxiosError(error) ? decodeURIComponent(error.config?.url || '') : ''
+  let url = axios.isAxiosError(error) ? (error.config?.url ?? '') : ''
+  try {
+    url = decodeURIComponent(url)
+  } catch {
+    // Malformed percent encoding must not hide the original error notification.
+  }
 
   showNotification({
     key: key || message,
     content: url ? `${url} \n${message}` : message,
     type: 'alert-error',
+    literal: true,
   })
 }

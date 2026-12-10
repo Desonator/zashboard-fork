@@ -8,7 +8,12 @@ import { watchOnce } from '@vueuse/core'
 import dayjs from 'dayjs'
 import * as ipaddr from 'ipaddr.js'
 import { ref, shallowRef, watch } from 'vue'
-import { driver, type ConnectionAccessor, type ConnectionsFilter } from './driver'
+import {
+  driver,
+  type ConnectionAccessor,
+  type ConnectionFeedState,
+  type ConnectionsFilter,
+} from './driver'
 
 export type ConnectionDisplayOptions = {
   mode: 'card' | 'table'
@@ -22,6 +27,7 @@ export const closedBatch = shallowRef<Connection[]>([])
 export const downloadTotal = ref(0)
 export const uploadTotal = ref(0)
 export const isPaused = ref(false)
+export const connectionFeedState = shallowRef<ConnectionFeedState>('idle')
 
 export const connectionAccessor = (): ConnectionAccessor => driver().connections.accessor
 
@@ -39,6 +45,15 @@ export const initConnections = (onDisconnect?: () => void) => {
 
   const accessor = connectionAccessor()
   const source = driver().connections.subscribe(onDisconnect)
+  const unwatchState = source.state
+    ? watch(
+        source.state,
+        (state) => {
+          connectionFeedState.value = state
+        },
+        { immediate: true, flush: 'sync' },
+      )
+    : undefined
   let previousMap = new Map<string, Connection>()
 
   const unwatch = watch(source.data, (payload) => {
@@ -103,6 +118,7 @@ export const initConnections = (onDisconnect?: () => void) => {
   }
 
   cancel = () => {
+    unwatchState?.()
     unwatch()
     source.close()
   }
@@ -111,6 +127,7 @@ export const initConnections = (onDisconnect?: () => void) => {
 export const stopConnections = () => {
   cancel?.()
   cancel = undefined
+  connectionFeedState.value = 'idle'
   activeConnections.value = []
   closedConnections.value = []
   closedBatch.value = []

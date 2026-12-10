@@ -12,6 +12,11 @@
       @scroll.passive="handleScroll"
     >
       <ProxiesCtrl />
+      <ProviderTransportNotice
+        v-if="proxiesTabShow === PROXY_TAB_TYPE.PROVIDER || !proxyProviederList.length"
+        feature="proxyProviders"
+        class="mx-3 mt-2"
+      />
       <FolderTopBar v-if="foldersUiVisible" />
       <div
         v-if="showSmartStatusBar"
@@ -50,6 +55,7 @@
 <script setup lang="ts">
 import { proxiesTabShow } from '@/store/proxies'
 import VirtualColumn from '@/components/common/VirtualColumn.vue'
+import ProviderTransportNotice from '@/components/common/ProviderTransportNotice.vue'
 import ProxiesCtrl from '@/components/controls/ProxiesCtrl'
 import FolderManagerPanel from '@/components/proxies/folders/FolderManagerPanel.vue'
 import FolderTopBar from '@/components/proxies/folders/FolderTopBar.vue'
@@ -62,7 +68,7 @@ import { usePaddingForViews } from '@/composables/use-padding-for-views'
 import { disableProxiesPageScroll, renderProxiesPageItems } from '@/helper/proxies'
 import { PROXY_TAB_TYPE } from '@/constant'
 import { isMiddleScreen } from '@/helper/utils'
-import { fetchProxies, hasSmartGroup } from '@/assembly/proxies'
+import { fetchProxies, hasSmartGroup, proxyProviederList } from '@/assembly/proxies'
 import {
   disableProxiesPageTextSelect,
   displaySmartStatusBar,

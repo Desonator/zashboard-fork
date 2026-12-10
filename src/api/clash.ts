@@ -137,11 +137,7 @@ export const queryDNSAPI = (params: { name: string; type: string }) => {
   })
 }
 
-export const createClashWebSocket = <T>(
-  url: string,
-  searchParams?: Record<string, string>,
-  onDisconnect?: () => void,
-) => {
+export const createClashWebSocket = <T>(url: string, searchParams?: Record<string, string>) => {
   const backend = activeBackend.value!
   const resurl = new URL(`${getUrlFromBackend(backend).replace('http', 'ws')}/${url}`)
 
@@ -156,18 +152,27 @@ export const createClashWebSocket = <T>(
   const data = shallowRef<T>()
   const websocket = new ReconnectingWebSocket(resurl.toString())
 
-  let opened = false
+  const socketState = shallowRef<'connecting' | 'open' | 'unavailable'>('connecting')
   let closed = false
   websocket.onopen = () => {
-    opened = !closed
+    if (!closed) socketState.value = 'open'
   }
-  websocket.onclose = () => {
-    if (opened && !closed) onDisconnect?.()
-    opened = false
+  const unavailable = () => {
+    if (closed) return
+    debounced.cancel()
+    data.value = undefined
+    socketState.value = 'unavailable'
   }
+  websocket.onclose = unavailable
+  websocket.onerror = unavailable
 
   const messageHandler = ({ data: message }: { data: string }) => {
-    if (!closed) data.value = JSON.parse(message)
+    if (closed) return
+    try {
+      data.value = JSON.parse(message)
+    } catch {
+      // Ignore malformed frames without interrupting unrelated streams.
+    }
   }
   const debounced = debounce(messageHandler, 100)
   websocket.onmessage = url === 'logs' ? messageHandler : debounced
@@ -180,6 +185,7 @@ export const createClashWebSocket = <T>(
 
   return {
     data,
+    socketState,
     close,
   }
 }

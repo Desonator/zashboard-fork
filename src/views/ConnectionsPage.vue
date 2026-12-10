@@ -3,6 +3,19 @@
     class="relative flex size-full flex-col overflow-hidden"
     :style="!isConnectionCard && padding"
   >
+    <p
+      v-if="connectionFeedState === 'unavailable' || connectionFeedState === 'connecting'"
+      class="border-base-content/10 bg-base-200/50 text-base-content mx-3 mt-2 shrink-0 rounded-lg border px-3 py-2 text-sm"
+      data-testid="connection-live-feed"
+      :data-state="connectionFeedState"
+      role="status"
+    >
+      {{
+        $t(
+          connectionFeedState === 'unavailable' ? 'connectionFeedWarning' : 'connectionFeedWaiting',
+        )
+      }}
+    </p>
     <template v-if="isConnectionCard">
       <ConnectionCardList />
     </template>
@@ -15,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import { connectionFeedState } from '@/assembly/connections'
 import { setConnectionGeoIPEnabled } from '@/api/connection-geoip'
 import ConnectionCardList from '@/components/connections/ConnectionCardList.vue'
 import ConnectionDetails from '@/components/connections/ConnectionDetails.vue'
