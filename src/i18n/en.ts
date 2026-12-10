@@ -186,12 +186,12 @@ const en = {
   connectionRouteTarget: 'Destination',
   connectionRouteSniffed: 'Sniffed domain',
   connectionRouteRule: 'Matched rule',
-  connectionRouteReportedChain: 'Chain from group to outbound',
-  connectionRouteDnsMode: 'DNS mode for this connection',
-  connectionRouteRemote: 'Remote destination reported by the core',
+  connectionRouteReportedChain: 'Proxy chain',
+  connectionRouteDnsMode: 'DNS mode',
+  connectionRouteRemote: 'Remote destination',
   connectionRouteNotReported: 'Not reported by the core',
   connectionRouteObservedOnly:
-    'This view only shows what the core reported for this connection. Traffic that bypasses the core is not visible here; DNS mode alone does not determine the route.',
+    'Traffic that bypasses the core is not visible here. DNS mode alone does not determine the route.',
   customTheme: 'Custom theme',
   customCSS: 'Custom CSS',
   customCSSTip:

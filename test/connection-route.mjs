@@ -50,9 +50,9 @@ const readHops = (page) =>
     .map(row => row.lastElementChild.textContent.trim())`)
 
 try {
-  for (const [width, managed] of [
-    [1440, false],
-    [360, true],
+  for (const [width, managed, theme] of [
+    [1440, false, 'light'],
+    [360, true, 'dark-neutral'],
   ]) {
     const page = await browser.newPage({ width, height: 900, mobile: width === 360 })
     try {
@@ -72,6 +72,8 @@ try {
         source: `localStorage.clear();
           localStorage.setItem('config/connection-display-style', '${managed ? 'card' : 'table'}');
           localStorage.setItem('config/language', 'en');
+          localStorage.setItem('config/auto-theme', 'false');
+          localStorage.setItem('config/default-theme', '${theme}');
           localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([profile]))});
           localStorage.setItem('setup/active-uuid', 'route-fixture');`,
       })
@@ -84,6 +86,21 @@ try {
         await page.evaluate(`(${row}).click()`)
         await until(() => read(page, 'route-domain'), 'route summary did not open')
         assert.equal(await read(page, 'route-domain'), name)
+        assert.equal(await page.evaluate('document.documentElement.dataset.theme'), theme)
+        const style = await page.evaluate(`(() => {
+          const route = document.querySelector('${routeSection}')
+          const basic = route.nextElementSibling
+          const signature = (section) => [
+            ...['backgroundColor','borderColor','borderRadius','padding'].map(key =>
+              getComputedStyle(section)[key]),
+            getComputedStyle(section.querySelector('h3')).color,
+            getComputedStyle(section.querySelector('h3')).fontWeight,
+            getComputedStyle(section.querySelector('dl')).gridTemplateColumns,
+            getComputedStyle(section.querySelector('dt')).color,
+          ]
+          return [signature(route), signature(basic)]
+        })()`)
+        assert.deepEqual(style[0], style[1], 'route must inherit the neighboring section styling')
         assert.deepEqual(await readHops(page), [...fixtures[i].chains].reverse())
         switch (i) {
           case 0:
