@@ -211,6 +211,10 @@ const en = {
   backendConnecting: 'Connecting...',
   backendReachable: 'Connected',
   backendUnreachable: 'Connection failed',
+  backendCredentialsRejected: 'Credentials rejected',
+  backendStaleRetrying: 'Data is out of date. Reconnecting automatically…',
+  backendStaleNeedsCredentials:
+    'Data is out of date. Update the controller credentials to reconnect.',
   switchToAnotherBackend: 'Switch to another backend',
   autoSwitchBackend: 'Switch to the first reachable backend',
   noReachableBackend: 'None of the other backends are reachable.',

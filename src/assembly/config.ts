@@ -1,3 +1,4 @@
+import { activeBackend } from '@/store/setup'
 import type { Config, DNSQuery } from '@/types'
 import { ref } from 'vue'
 import { driver } from './driver'
@@ -23,8 +24,14 @@ export const defaultConfig: Config = {
 
 export const configs = ref<Config>({ ...defaultConfig })
 
+let requestId = 0
+
 export const fetchConfigs = async () => {
-  configs.value = await driver().config.fetch()
+  const backend = activeBackend.value
+  const id = ++requestId
+  const payload = await driver().config.fetch()
+  if (id !== requestId || activeBackend.value !== backend) return
+  configs.value = payload
 }
 
 export const updateConfigs = async (cfg: Record<string, string | boolean | object | number>) => {

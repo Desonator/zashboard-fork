@@ -129,12 +129,12 @@ const accessor: ConnectionAccessor = {
   smartBlock: (connection) => asClash(connection).metadata.smartBlock,
 }
 
-const subscribeConnections = (): Stream<ConnectionsPayload> => {
+const subscribeConnections = (onDisconnect?: () => void): Stream<ConnectionsPayload> => {
   const ws = createClashWebSocket<{
     connections: ClashConnectionRawMessage[]
     downloadTotal: number
     uploadTotal: number
-  }>('connections')
+  }>('connections', undefined, onDisconnect)
   const data = shallowRef<ConnectionsPayload>()
 
   const unwatch = watch(ws.data, (raw) => {

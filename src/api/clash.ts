@@ -23,10 +23,12 @@ export class SmartWeightsUnsupportedError extends Error {}
 export const isMissingClashEndpoint = (error: unknown) =>
   axios.isAxiosError(error) && [404, 405, 501].includes(error.response?.status ?? error.status ?? 0)
 
+const SNAPSHOT_TIMEOUT = 8000
+
 export const fetchClashVersion = () => axios.get<{ version: string }>('/version')
 
 export const fetchProxiesAPI = () => {
-  return axios.get<{ proxies: Record<string, Proxy> }>('/proxies')
+  return axios.get<{ proxies: Record<string, Proxy> }>('/proxies', { timeout: SNAPSHOT_TIMEOUT })
 }
 
 export const selectProxyAPI = (proxyGroup: string, name: string) => {
@@ -73,7 +75,9 @@ export const fetchProxyGroupLatencyAPI = (proxyName: string, url: string, timeou
 }
 
 export const fetchProxyProviderAPI = () => {
-  return axios.get<{ providers: Record<string, ProxyProvider> }>('/providers/proxies')
+  return axios.get<{ providers: Record<string, ProxyProvider> }>('/providers/proxies', {
+    timeout: SNAPSHOT_TIMEOUT,
+  })
 }
 
 export const updateProxyProviderAPI = (name: string) => {
@@ -90,11 +94,13 @@ export const proxyProviderHealthCheckAPI = (name: string) => {
 }
 
 export const fetchRulesAPI = () => {
-  return axios.get<{ rules: Rule[] }>('/rules')
+  return axios.get<{ rules: Rule[] }>('/rules', { timeout: SNAPSHOT_TIMEOUT })
 }
 
 export const fetchRuleProvidersAPI = () => {
-  return axios.get<{ providers: Record<string, RuleProvider> }>('/providers/rules')
+  return axios.get<{ providers: Record<string, RuleProvider> }>('/providers/rules', {
+    timeout: SNAPSHOT_TIMEOUT,
+  })
 }
 
 export const updateRuleProviderAPI = (name: string) => {
@@ -110,7 +116,7 @@ export const disconnectAllClashAPI = () => {
 }
 
 export const getConfigsAPI = () => {
-  return axios.get<Config>('/configs')
+  return axios.get<Config>('/configs', { timeout: SNAPSHOT_TIMEOUT })
 }
 
 export const patchConfigsAPI = (configs: Record<string, string | boolean | object | number>) => {
@@ -131,7 +137,11 @@ export const queryDNSAPI = (params: { name: string; type: string }) => {
   })
 }
 
-export const createClashWebSocket = <T>(url: string, searchParams?: Record<string, string>) => {
+export const createClashWebSocket = <T>(
+  url: string,
+  searchParams?: Record<string, string>,
+  onDisconnect?: () => void,
+) => {
   const backend = activeBackend.value!
   const resurl = new URL(`${getUrlFromBackend(backend).replace('http', 'ws')}/${url}`)
 
@@ -146,15 +156,27 @@ export const createClashWebSocket = <T>(url: string, searchParams?: Record<strin
   const data = shallowRef<T>()
   const websocket = new ReconnectingWebSocket(resurl.toString())
 
-  const close = () => {
-    websocket.close()
+  let opened = false
+  let closed = false
+  websocket.onopen = () => {
+    opened = !closed
+  }
+  websocket.onclose = () => {
+    if (opened && !closed) onDisconnect?.()
+    opened = false
   }
 
   const messageHandler = ({ data: message }: { data: string }) => {
-    data.value = JSON.parse(message)
+    if (!closed) data.value = JSON.parse(message)
   }
+  const debounced = debounce(messageHandler, 100)
+  websocket.onmessage = url === 'logs' ? messageHandler : debounced
 
-  websocket.onmessage = url === 'logs' ? messageHandler : debounce(messageHandler, 100)
+  const close = () => {
+    closed = true
+    debounced.cancel()
+    websocket.close()
+  }
 
   return {
     data,
@@ -166,7 +188,7 @@ export const probeClashChannel = async (
   backend: Backend,
   timeout: number,
   signal?: AbortSignal,
-): Promise<ProbeResult> => {
+): Promise<ProbeResult & { version?: string }> => {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeout)
   const onAbort = () => controller.abort()
@@ -179,9 +201,8 @@ export const probeClashChannel = async (
   try {
     const res = await fetch(`${getUrlFromBackend(backend)}/version`, {
       method: 'GET',
-      headers: {
-        Authorization: `Bearer ${backend.password}`,
-      },
+      headers: backend.password ? { Authorization: `Bearer ${backend.password}` } : {},
+      cache: 'no-store',
       signal: controller.signal,
     })
 
@@ -192,7 +213,7 @@ export const probeClashChannel = async (
       })
 
       if (typeof data?.version === 'string' && data.version.length > 0) {
-        return { ok: true, latency: latency() }
+        return { ok: true, latency: latency(), version: data.version }
       }
 
       return {
@@ -206,7 +227,7 @@ export const probeClashChannel = async (
     return {
       ok: false,
       latency: latency(),
-      kind: res.status === 401 ? 'unauthorized' : 'http',
+      kind: [401, 403].includes(res.status) ? 'unauthorized' : 'http',
       message: `HTTP ${res.status}`,
     }
   } catch (e) {

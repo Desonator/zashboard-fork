@@ -22,6 +22,8 @@ export type BackendProbe = {
   status: 'probing' | 'connected' | 'failed'
   latency: number
   message: string
+  reason?: 'unreachable' | 'unauthorized'
+  stale?: boolean
 }
 
 export const backendProbe = ref<BackendProbe | undefined>()
@@ -82,7 +84,7 @@ const probeBackendVersion = async (backend: Backend) => {
   try {
     versionString = await driver().system.fetchVersion()
   } catch (e) {
-    if (activeBackend.value?.uuid === backend.uuid) {
+    if (activeBackend.value === backend) {
       backendProbe.value = {
         uuid: backend.uuid,
         status: 'failed',
@@ -93,7 +95,7 @@ const probeBackendVersion = async (backend: Backend) => {
     throw e
   }
 
-  if (activeBackend.value?.uuid !== backend.uuid) return
+  if (activeBackend.value !== backend) return
 
   version.value = versionString
   core.value = detectCore(version.value)
@@ -102,6 +104,7 @@ const probeBackendVersion = async (backend: Backend) => {
     await fetchCapabilities()
   }
 
+  if (activeBackend.value !== backend) return
   backendProbe.value = {
     uuid: backend.uuid,
     status: 'connected',
@@ -117,9 +120,8 @@ export const coreReady = async () => {
   await probe
 }
 
-export const probeActiveBackend = () => {
+export const resetBackendProbe = () => {
   const backend = activeBackend.value
-
   resetCore()
   resetCapabilities()
   version.value = ''
@@ -127,7 +129,23 @@ export const probeActiveBackend = () => {
   backendProbe.value = backend
     ? { uuid: backend.uuid, status: 'probing', latency: 0, message: '' }
     : undefined
+}
 
+export const setClashVersion = (value: string) => {
+  version.value = value
+  core.value = detectCore(value)
+}
+
+export const trackCoreProbe = (task: Promise<unknown>) => {
+  probe = task.then(
+    () => {},
+    () => {},
+  )
+}
+
+export const probeActiveBackend = () => {
+  const backend = activeBackend.value
+  resetBackendProbe()
   probe = backend ? probeBackendVersion(backend).catch(() => {}) : Promise.resolve()
   return probe
 }

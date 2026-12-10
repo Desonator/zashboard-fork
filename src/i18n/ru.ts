@@ -213,6 +213,10 @@ const ru: LANG_MESSAGE = {
   backendConnecting: 'Подключение...',
   backendReachable: 'Подключено',
   backendUnreachable: 'Ошибка подключения',
+  backendCredentialsRejected: 'Ключ контроллера не принят',
+  backendStaleRetrying: 'Данные устарели. Панель переподключится автоматически…',
+  backendStaleNeedsCredentials:
+    'Данные устарели. Обновите ключ контроллера, чтобы подключиться снова.',
   switchToAnotherBackend: 'Переключиться на другой бэкенд',
   autoSwitchBackend: 'Переключиться на первый доступный бэкенд',
   noReachableBackend: 'Ни один из других бэкендов недоступен.',
