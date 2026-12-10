@@ -7,14 +7,10 @@ import BackendConnectionError from './components/common/BackendConnectionError.v
 import BackendSwitchToast from './components/common/BackendSwitchToast.vue'
 import BackendManager from './components/settings/backend/BackendManager.vue'
 import DaeConfigModal from './components/settings/backend/DaeConfigModal.vue'
-import UpdateConfigModal from './components/settings/backend/UpdateConfigModal.vue'
 import { useAppearanceVars } from './composables/use-appearance-vars'
 import { useOverscrollLock } from './composables/use-overscroll-lock'
 import { useThemeColor } from './composables/use-theme-color'
-import {
-  showDaeConfigModal,
-  showUpdateConfigModal,
-} from '@/helper/backend-actions'
+import { showDaeConfigModal } from '@/helper/backend-actions'
 import ConfirmDialogHost from './components/common/ConfirmDialogHost.vue'
 import { useKeyboard } from './composables/use-keyboard'
 import { EMOJIS, FONTS } from './constant'
@@ -138,7 +134,6 @@ useKeyboard()
     <BackendSwitchToast />
     <BackendConnectionError />
     <BackendManager />
-    <UpdateConfigModal v-model="showUpdateConfigModal" />
     <DaeConfigModal v-model="showDaeConfigModal" />
     <ConfirmDialogHost />
     <div

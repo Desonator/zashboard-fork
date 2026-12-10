@@ -859,7 +859,6 @@ export const daeDriver: Driver = {
     reload: async () => {
       await startDaeReloadAPI()
     },
-    load: () => unsupported('loadConfig'),
     updateGeoData: async () => {
       await updateDaeGeoDataAPI()
     },

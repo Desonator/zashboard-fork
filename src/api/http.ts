@@ -1,20 +1,35 @@
 import { showNotification } from '@/helper/notification'
 import { getUrlFromBackend } from '@/helper/utils'
 import { activeBackend, activeUuid, backendManagerView, openBackendManager } from '@/store/setup'
-import axios, { AxiosError } from 'axios'
+import type { Backend } from '@/types'
+import axios, { type AxiosError, CanceledError } from 'axios'
 import { nextTick } from 'vue'
 import { daeBearer, dropDaeSession, ensureDaeSession, isDaePasswordMode } from './dae-auth'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
     daeReauth?: boolean
+    dashboardBackendUuid?: string
   }
 }
+
+const matchesBackend = (
+  config: { dashboardBackendUuid?: string; baseURL?: string },
+  backend: Backend | undefined,
+): backend is Backend =>
+  !!backend &&
+  config.dashboardBackendUuid === backend.uuid &&
+  config.baseURL === getUrlFromBackend(backend)
 
 axios.interceptors.request.use(async (config) => {
   const backend = activeBackend.value
 
+  if (config.daeReauth && !matchesBackend(config, backend)) {
+    throw new CanceledError('Backend changed before retry')
+  }
+
   if (backend) {
+    config.dashboardBackendUuid = backend.uuid
     config.baseURL = getUrlFromBackend(backend)
 
     const token = isDaePasswordMode(backend)
@@ -40,13 +55,9 @@ axios.interceptors.response.use(
     const backend = activeBackend.value
     const config = error.config
 
-    if (
-      error.status === 401 &&
-      backend &&
-      isDaePasswordMode(backend) &&
-      config &&
-      !config.daeReauth
-    ) {
+    if (error.status !== 401 || !config || !matchesBackend(config, backend)) throw error
+
+    if (isDaePasswordMode(backend) && !config.daeReauth) {
       const current = daeBearer(backend)
 
       if (!current || config.headers?.Authorization === `Bearer ${current}`) {
@@ -55,6 +66,7 @@ axios.interceptors.response.use(
 
       try {
         await ensureDaeSession(backend)
+        if (activeBackend.value !== backend) throw new CanceledError('Backend changed before retry')
 
         return await axios.request({ ...config, daeReauth: true })
       } catch (retryError) {
@@ -62,8 +74,8 @@ axios.interceptors.response.use(
       }
     }
 
-    if (error.status === 401 && activeUuid.value) {
-      const uuid = activeUuid.value
+    if (activeBackend.value === backend && activeUuid.value === backend.uuid) {
+      const uuid = backend.uuid
       const alreadyEditing =
         backendManagerView.value?.mode === 'edit' && backendManagerView.value.uuid === uuid
 

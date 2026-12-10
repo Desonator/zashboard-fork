@@ -29,7 +29,6 @@ export type Cap =
   | 'coreRestart'
   | 'dashboardUpgrade'
   | 'reloadConfigs'
-  | 'updateConfigs'
   | 'updateGeoDatabase'
   | 'syncSettings'
   | 'independentLatency'
@@ -78,7 +77,6 @@ const clashCaps = computed<Caps>(() => {
     coreRestart: mihomoOrForkCore,
     dashboardUpgrade: mihomoOrForkCore,
     reloadConfigs: mihomoOrForkCore,
-    updateConfigs: mihomoOrForkCore,
     updateGeoDatabase: mihomoOrForkCore,
     syncSettings: mihomoOrForkCore,
     independentLatency: mihomoOrForkCore,

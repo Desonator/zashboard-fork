@@ -3,7 +3,7 @@ import { driver } from '@/assembly/driver'
 import { GLOBAL, IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE } from '@/constant'
 import { notifyRequestError } from '@/helper/request-error'
 import { automaticDisconnection, iconReflectList, IPv6test } from '@/store/settings'
-
+import { activeBackend } from '@/store/setup'
 import type { Proxy } from '@/types'
 import { last } from 'lodash'
 import { clearSmartWeights, initSmartWeights } from './smart'
@@ -15,16 +15,15 @@ const getIPv6FromExtra = (proxy: Proxy) => {
   return (last(ipv6History)?.delay ?? NOT_CONNECTED) > NOT_CONNECTED
 }
 
-let fetchTime = 0
+let fetchRequestId = 0
 
 export const fetchProxies = async (refreshSmartWeights = true) => {
-  const nowTime = Date.now()
-
-  fetchTime = nowTime
+  const backend = activeBackend.value
+  const requestId = ++fetchRequestId
 
   const { proxies, providers } = await driver().proxies.fetch()
 
-  if (fetchTime !== nowTime) {
+  if (requestId !== fetchRequestId || activeBackend.value !== backend) {
     return
   }
 
@@ -89,23 +88,37 @@ export const fetchProxies = async (refreshSmartWeights = true) => {
 
 export const handlerProxySelect = async (proxyGroupName: string, proxyName: string) => {
   try {
+    const backend = activeBackend.value
     const proxyGroup = proxyMap.value[proxyGroupName]
+    if (!backend || !proxyGroup) return
 
-    if ([PROXY_TYPE.LoadBalance, PROXY_TYPE.Smart].includes(proxyGroup.type.toLowerCase() as PROXY_TYPE)) return
+    if (
+      [PROXY_TYPE.LoadBalance, PROXY_TYPE.Smart].includes(
+        proxyGroup.type.toLowerCase() as PROXY_TYPE,
+      )
+    ) {
+      return
+    }
+
     if (proxyGroup.now === proxyName) {
       await fetchProxies()
-      if (proxyGroup.now === proxyName) return
+      const refreshedGroup = proxyMap.value[proxyGroupName]
+      if (activeBackend.value !== backend || !refreshedGroup || refreshedGroup.now === proxyName) {
+        return
+      }
     }
 
     await driver().proxies.select(proxyGroupName, proxyName)
-    proxyMap.value[proxyGroupName].now = proxyName
+    const currentGroup = proxyMap.value[proxyGroupName]
+    if (activeBackend.value !== backend || !currentGroup) return
+    currentGroup.now = proxyName
 
     if (automaticDisconnection.value) {
       activeConnections.value
         .filter((c) => connectionAccessor().chains(c).includes(proxyGroupName))
         .forEach((c) => disconnectById(c.id).catch(() => {}))
     }
-    fetchProxies()
+    await fetchProxies()
   } catch (e) {
     notifyRequestError(e)
   }

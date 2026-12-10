@@ -21,7 +21,6 @@ import {
   ArrowPathIcon,
   ArrowPathRoundedSquareIcon,
   DocumentTextIcon,
-  PencilSquareIcon,
   TrashIcon,
 } from '@heroicons/vue/24/outline'
 import { computed, ref, type Component, type Ref } from 'vue'
@@ -37,7 +36,6 @@ export type BackendAction = {
   run: () => void
 }
 
-export const showUpdateConfigModal = ref(false)
 export const showDaeConfigModal = ref(false)
 
 const reloadAll = () => {
@@ -125,17 +123,6 @@ export const backendActions = computed<BackendAction[]>(() => {
           'reloadConfigsSuccess',
           reloadAll,
         ),
-    })
-  }
-
-  if (can('updateConfigs')) {
-    actions.push({
-      key: k.updateConfigs,
-      label: 'updateConfigs',
-      icon: PencilSquareIcon,
-      running: false,
-      opensModal: true,
-      run: () => (showUpdateConfigModal.value = true),
     })
   }
 

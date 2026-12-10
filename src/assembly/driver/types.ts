@@ -142,7 +142,6 @@ export interface ConfigDriver {
   fetch(): Promise<Config>
   patch(config: Record<string, string | boolean | object | number>): Promise<void>
   reload(): Promise<void>
-  load(config: { path?: string; payload?: string }, force?: boolean): Promise<void>
   updateGeoData(): Promise<void>
   flushFakeIP(): Promise<void>
   flushDNSCache(): Promise<void>

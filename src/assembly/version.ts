@@ -8,7 +8,7 @@ import { autoUpgradeDashboard } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import type { Backend } from '@/types'
 import { computed, nextTick, ref } from 'vue'
-import { can, core, Core, resetCore } from './backend'
+import { core, Core, resetCore } from './backend'
 import { fetchCapabilities, resetCapabilities } from './capabilities'
 import { driver } from './driver'
 
@@ -103,7 +103,6 @@ const probeBackendVersion = async (backend: Backend) => {
     latency: Date.now() - startAt,
     message: '',
   }
-
 }
 
 let probe: Promise<void> = Promise.resolve()
@@ -126,16 +125,6 @@ export const probeActiveBackend = () => {
 
   probe = backend ? probeBackendVersion(backend).catch(() => {}) : Promise.resolve()
   return probe
-}
-
-const fetchIsCoreUpdateAvailable = async () => {
-  const versionNumber = mihomo.value?.[1] ?? version.value
-  const { assets } = await fetchWithLocalCache<{ assets: { name: string }[] }>(
-    MIHOMO_CHANNEL[mihomo.value?.[0] ?? MIHOMO.Meta].check_update_url,
-    versionNumber,
-  )
-
-  return !assets.some(({ name }) => name.includes(versionNumber))
 }
 
 export const checkUIUpdate = async () => {

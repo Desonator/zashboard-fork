@@ -1,7 +1,7 @@
 import { driver } from '@/assembly/driver'
-import { activeUuid } from '@/store/setup'
+import { activeBackend, activeUuid } from '@/store/setup'
 import type { NodeRank } from '@/types'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 export const smartWeightsMap = ref<Record<string, Record<string, NodeRank>>>({})
 export const smartOrderMap = ref<Record<string, Record<string, number>>>({})
@@ -69,6 +69,15 @@ const loadSmartWeightHistory = () => {
   }
 }
 
+watch(
+  activeBackend,
+  () => {
+    clearSmartWeights()
+    loadSmartWeightHistory()
+  },
+  { flush: 'sync' },
+)
+
 const recordSmartWeightHistory = (weights: Record<string, NodeRank[]>) => {
   loadSmartWeightHistory()
 
@@ -131,6 +140,8 @@ const restructWeights = (proxyName: string, weights: NodeRank[]) => {
 }
 
 export const initSmartWeights = async () => {
+  const backend = activeBackend.value
+  if (!backend) return
   const requestId = ++smartWeightsRequestId
   let smartWeights: Record<string, NodeRank[]> | null = null
 
@@ -140,7 +151,7 @@ export const initSmartWeights = async () => {
     smartWeights = null
   }
 
-  if (requestId !== smartWeightsRequestId) return
+  if (requestId !== smartWeightsRequestId || activeBackend.value !== backend) return
 
   clearSmartWeights()
 
