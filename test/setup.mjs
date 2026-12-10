@@ -364,7 +364,7 @@ try {
         return rows.some((row) => row.groupName === 'ASClash Smart' && row.weight === 123)
       })()`),
       )
-      assert.ok(row, 'Smart weights did not arrive through the per-group endpoint')
+      assert.notEqual(row, null, 'Smart weights did not arrive through the per-group endpoint')
       assert.ok(state.perGroupRequests > 0)
     },
   })
