@@ -17,6 +17,7 @@ export const ZASHBOARD_REPOSITORY = 'Desonator/zashboard-fork'
 export const ZASHBOARD_REPOSITORY_URL = `https://github.com/${ZASHBOARD_REPOSITORY}`
 export const ZASHBOARD_LATEST_RELEASE_API = `https://api.github.com/repos/${ZASHBOARD_REPOSITORY}/releases/latest`
 export const NOT_CONNECTED = 0
+export const SEARCH_HISTORY_LIMIT = 20
 export enum LANG {
   EN_US = 'en-US',
   ZH_CN = 'zh-CN',
