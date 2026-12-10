@@ -1,7 +1,7 @@
-// 伺服 dist 的静态服务器。zashboard 走 hash 路由,所以任何未知路径都回 index.html 即可。
-import { createReadStream, existsSync, statSync } from 'node:fs'
+// Serve built files rather than rewriting a missing resource to index.html.
+import { createReadStream, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join, normalize } from 'node:path'
+import { extname, resolve, sep } from 'node:path'
 
 const MIME = {
   '.css': 'text/css',
@@ -13,31 +13,57 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.ttf': 'font/ttf',
   '.webmanifest': 'application/manifest+json',
-  '.webp': 'image/webp',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
+  '.webp': 'image/webp',
 }
 
-export const serveDirectory = (root, port = 0) => {
+export const serveDirectory = (root, { port = 0, mountPath = '/' } = {}) => {
+  const directory = resolve(root)
   const server = createServer((req, res) => {
-    const requested = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
-    // 挡住 ../ 逃逸:normalize 之后必须还在 root 里
-    const candidate = normalize(join(root, requested))
-    const file =
-      candidate.startsWith(root) && existsSync(candidate) && statSync(candidate).isFile()
-        ? candidate
-        : join(root, 'index.html')
+    const fail = (status) => {
+      res.writeHead(status)
+      res.end()
+    }
+    const pathname = new URL(req.url, 'http://localhost').pathname
 
-    res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' })
-    createReadStream(file).pipe(res)
+    if (mountPath !== '/' && pathname === mountPath.slice(0, -1)) {
+      res.writeHead(308, { Location: mountPath })
+      return res.end()
+    }
+    if (!pathname.startsWith(mountPath)) return fail(404)
+
+    let relative
+    try {
+      relative = decodeURIComponent(pathname.slice(mountPath.length))
+    } catch {
+      return fail(400)
+    }
+
+    const file = resolve(directory, relative || 'index.html')
+    if (!file.startsWith(directory + sep)) return fail(404)
+    try {
+      if (!statSync(file).isFile()) return fail(404)
+    } catch {
+      return fail(404)
+    }
+    res.writeHead(200, {
+      'content-type': MIME[extname(file)] ?? 'application/octet-stream',
+      'cache-control': 'no-store',
+    })
+    createReadStream(file)
+      .on('error', () => res.destroy())
+      .pipe(res)
   })
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
     server.listen(port, '127.0.0.1', () => {
       const actualPort = server.address().port
-
+      const origin = `http://127.0.0.1:${actualPort}`
       resolve({
-        url: `http://127.0.0.1:${actualPort}`,
+        origin,
+        url: mountPath === '/' ? origin : origin + mountPath,
         port: actualPort,
         close: () =>
           new Promise((done) => {

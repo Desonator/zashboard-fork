@@ -6,7 +6,7 @@ import { findFreePort } from './lib/ports.mjs'
 import { serveDirectory } from './lib/static-server.mjs'
 import { createMockServer } from './mock-server.mjs'
 
-const assets = await serveDirectory(DIST_DIR)
+const assets = await serveDirectory(DIST_DIR, { mountPath: '/ui/' })
 const port = await findFreePort()
 const chrome = await launchChrome({ port })
 const browser = await connectBrowser(port)
@@ -87,7 +87,7 @@ try {
       const originalName = 'Group-000'
       await setSavedProfiles(page, [profile(uuid, live, managed), profile('Other', other)], uuid)
       const previousStreams = live.state.streams
-      await page.goto(assets.url + '/#/proxies')
+      await page.goto(assets.url + '#/proxies')
       await until(() => live.state.streams > previousStreams, 'initial socket did not open')
       await until(() => visibleGroup(page, originalName), 'initial snapshot did not render')
       await page.evaluate('window.recoveryTestMarker = 1')
@@ -183,7 +183,7 @@ try {
   try {
     other.state.offline = true
     await setSavedProfiles(page, [profile('Cold start', other)], 'Cold start')
-    await page.goto(assets.url + '/#/proxies')
+    await page.goto(assets.url + '#/proxies')
     await until(() => overlay(page), 'initial offline controller was not reported')
     const before = other.state.streams
     other.state.offline = false

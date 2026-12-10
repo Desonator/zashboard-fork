@@ -6,7 +6,7 @@ import { findFreePort } from './lib/ports.mjs'
 import { serveDirectory } from './lib/static-server.mjs'
 import { createMockServer } from './mock-server.mjs'
 
-const assets = await serveDirectory(DIST_DIR)
+const assets = await serveDirectory(DIST_DIR, { mountPath: '/ui/' })
 const mock = await createMockServer({ groups: 2, nodes: 2, connections: 3 })
 const fixtures = [
   {
@@ -77,7 +77,7 @@ try {
           localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([profile]))});
           localStorage.setItem('setup/active-uuid', 'route-fixture');`,
       })
-      await page.goto(assets.url + '/#/connections')
+      await page.goto(assets.url + '#/connections')
       for (let i = 0; i < fixtures.length; i++) {
         const name = `example-${i}.com`
         const selector = managed ? '[data-testid=connection-card]' : 'tbody tr'

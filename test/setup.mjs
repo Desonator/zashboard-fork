@@ -15,7 +15,7 @@ const CORS = {
   'access-control-allow-methods': '*',
 }
 
-const assets = await serveDirectory(DIST_DIR)
+const assets = await serveDirectory(DIST_DIR, { mountPath: '/ui/' })
 const mock = await createMockServer({ groups: 2, nodes: 2, connections: 0 })
 
 const forward = async (res, upstream, path, headers = {}) => {
@@ -70,7 +70,11 @@ const originServer = createServer(async (req, res) => {
     state.originProbes++
     return answerVersion(state.origin, req, res)
   }
-  if (path.startsWith('/ui/')) return forward(res, assets.url, req.url.slice(3))
+  if (path === '/ui') {
+    res.writeHead(308, { Location: '/ui/' + new URL(req.url, 'http://localhost').search })
+    return res.end()
+  }
+  if (path.startsWith('/ui/')) return forward(res, assets.origin, req.url)
   if (state.partialApi) {
     if (['/providers/proxies', '/providers/rules', '/group/weights'].includes(path)) {
       return respond(res, 404, {})
@@ -158,6 +162,7 @@ const run = async (
     backendCount,
     scrubSecret = false,
     partialApi = false,
+    checkReload = false,
     verify = null,
   },
 ) => {
@@ -171,7 +176,7 @@ const run = async (
   })
   const page = await browser.newPage()
   try {
-    await page.call('Page.addScriptToEvaluateOnNewDocument', {
+    const { identifier: seed } = await page.call('Page.addScriptToEvaluateOnNewDocument', {
       source: `localStorage.clear();
         localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify(initial))});
         localStorage.setItem('setup/active-uuid', ${JSON.stringify(active)});`,
@@ -222,6 +227,27 @@ const run = async (
       )
       assert.equal(await page.evaluate(`location.hash.includes('setup')`), true)
       assert.deepEqual(await readBackends(page), initial)
+    }
+
+    if (checkReload) {
+      const ready = () =>
+        page.evaluate(`location.pathname === '/ui/'
+        && location.hash.includes('proxies') && !!document.querySelector('[data-group-name]')`)
+      assert.notEqual(await waitFor(ready), null, 'packaged proxy view did not render under /ui/')
+      const uuid = await page.evaluate("localStorage.getItem('setup/active-uuid')")
+      const before = await readBackends(page)
+      await page.call('Page.removeScriptToEvaluateOnNewDocument', { identifier: seed })
+      await page.evaluate('window.__archiveReloadMarker = true')
+      await page.reload()
+      assert.notEqual(
+        await waitFor(
+          async () => !(await page.evaluate('window.__archiveReloadMarker')) && (await ready()),
+        ),
+        null,
+        'proxy view did not reload under /ui/',
+      )
+      assert.equal(await page.evaluate("localStorage.getItem('setup/active-uuid')"), uuid)
+      assert.deepEqual(await readBackends(page), before)
     }
 
     if (scrubSecret) assert.equal(await page.evaluate("location.href.includes('secret=')"), false)
@@ -325,6 +351,7 @@ try {
 
   console.log('ASClash managed launch')
   await run('ASClash flag and fragment secret are applied to a new same-origin profile', {
+    checkReload: true,
     origin: 'secret',
     query: `#/proxies?managedBy=asclash&secret=${SECRET}`,
     login: { port: originPort, password: SECRET, managedBy: 'asclash' },
@@ -371,6 +398,7 @@ try {
 
   console.log('Same origin')
   await run('origin logs in', {
+    checkReload: true,
     origin: 'online',
     login: { host: '127.0.0.1', port: originPort, password: '' },
   })

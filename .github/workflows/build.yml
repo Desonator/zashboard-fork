@@ -16,7 +16,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -40,6 +41,14 @@ jobs:
         run: |
           FONT=none pnpm run build
           zip -qr dist-no-fonts.zip dist
+
+      - name: Verify the packaged dashboard under /ui/
+        run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -x "$CHROME_BIN"
+          # The test must use the unpacked ZIP, not the build tree.
+          rm -rf -- dist
+          node test/release-zip.mjs dist-no-fonts.zip
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
