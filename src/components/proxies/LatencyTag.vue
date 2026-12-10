@@ -85,27 +85,6 @@ const handlerHistoryTip = (event: Event) => {
   const profileTime = profile?.history?.at(-1)?.time
   const profileTimestamp = profileTime ? dayjs(profileTime).valueOf() : Number.NaN
   const samples = history.value.slice(-12)
-  let statusIndex = -1
-  if (reportedStatus !== undefined && Number.isFinite(profileTimestamp)) {
-    for (let index = samples.length - 1; index >= 0; index--) {
-      const time = samples[index].time
-      if (time && dayjs(time).valueOf() === profileTimestamp) {
-        statusIndex = index
-        break
-      }
-    }
-  }
-
-  const createStatus = (ok: boolean) => {
-    const status = document.createElement('span')
-    const label = measurementText(t('dataTransferLabel'), 'muted')
-    const result = measurementText(t(ok ? 'dataTransferStatusOk' : 'dataTransferStatusFailed'))
-    result.classList.add(ok ? 'text-low-latency' : 'text-high-latency')
-    status.append(label, ' ', result)
-    status.dataset.measurementTransfer = ''
-    return status
-  }
-
   const panel = measurementPanel('latency-history')
   if (evidence.value.stale) {
     panel.append(
@@ -116,7 +95,7 @@ const handlerHistoryTip = (event: Event) => {
     )
   }
 
-  samples.forEach((item, index) => {
+  for (const item of samples) {
     const result = measurementText(
       item.delay === NOT_CONNECTED
         ? t('latencyHistorySampleFailed')
@@ -129,28 +108,27 @@ const handlerHistoryTip = (event: Event) => {
       result.classList.add(getColorForLatency(item.delay))
     const row = measurementRow(measurementText(formattedTime(item.time), 'time'), result)
     row.dataset.measurementSample = ''
-    if (index === statusIndex && reportedStatus !== undefined) {
-      const status = createStatus(reportedStatus)
-      status.classList.add('measurement-tooltip-status')
-      row.append(status)
-    }
     panel.append(row)
-  })
+  }
 
-  // Keep the observed status if it falls outside the displayed history, without
-  // attributing it to a different latency sample.
-  if (
-    statusIndex < 0 &&
-    reportedStatus !== undefined &&
-    profileTime &&
-    Number.isFinite(profileTimestamp)
-  ) {
-    panel.append(
-      measurementRow(
-        measurementText(formattedTime(profileTime), 'time'),
-        createStatus(reportedStatus),
-      ),
+  if (reportedStatus !== undefined && profileTime && Number.isFinite(profileTimestamp)) {
+    const status = document.createElement('span')
+    const result = measurementText(
+      t(reportedStatus ? 'dataTransferStatusOk' : 'dataTransferStatusFailed'),
     )
+    result.classList.add(reportedStatus ? 'text-low-latency' : 'text-high-latency')
+    status.append(measurementText(t('dataTransferLabel'), 'muted'), ' ', result)
+
+    const footer = measurementRow(status)
+    footer.classList.add('measurement-tooltip-transfer')
+    footer.dataset.measurementTransfer = ''
+    const lastSampleTime = samples.at(-1)?.time
+    if (!lastSampleTime || dayjs(lastSampleTime).valueOf() !== profileTimestamp) {
+      const time = measurementText(formattedTime(profileTime), 'time')
+      time.setAttribute('datetime', profileTime)
+      footer.append(time)
+    }
+    panel.append(footer)
   }
 
   showTip(event, panel, { ...measurementTipOptions, delay: [750, 100] })

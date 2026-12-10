@@ -11,11 +11,21 @@ const groupName = 'Group-000'
 const longName = 'SmartNode-' + 'longunbrokensegment'.repeat(12)
 const longRank = 'customrankfromkernel'.repeat(10)
 const testUrl = 'https://example.test/generate_204'
+let useDefaultHistory = false
 const mock = await createMockServer({
   groups: 1,
   nodes: 1,
   connections: 0,
   beforeRequest(_req, res, path) {
+    if (path === '/version' && useDefaultHistory) {
+      res.writeHead(200, {
+        'content-type': 'application/json',
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': '*',
+      })
+      res.end(JSON.stringify({ version: 'Honk v1.0.0', meta: true }))
+      return true
+    }
     if (path !== '/group/weights') return false
     res.writeHead(200, {
       'content-type': 'application/json',
@@ -62,10 +72,16 @@ const getTooltip = (kind) => `document.querySelector('[data-measurement-panel="$
 const panelText = (page, kind) => page.evaluate(`${getTooltip(kind)}?.innerText`)
 
 try {
-  for (const [width, theme, locale] of [
-    [320, 'dark-neutral', 'ru-RU'],
-    [1024, 'light', 'en'],
+  for (const [width, theme, locale, ok, separatelyTimed] of [
+    [320, 'dark-neutral', 'ru-RU', false, false],
+    [1024, 'light', 'en', true, false],
+    [320, 'dark-neutral', 'ru-RU', true, true],
   ]) {
+    useDefaultHistory = separatelyTimed
+    const transferHistory = mock.proxies[longName].extra[testUrl]
+    const transferTime = separatelyTimed ? isoAgo(250000) : samples.at(-1).time
+    transferHistory.alive = ok
+    transferHistory.history = separatelyTimed ? [{ time: transferTime, delay: 86 }] : samples
     const page = await browser.newPage({ width, height: 720, mobile: width === 320 })
     try {
       await page.call('Network.setBlockedURLs', { urls: ['https://*'] })
@@ -190,21 +206,36 @@ try {
       assert.ok(failedSample.result.left > failedSample.date.right, JSON.stringify(failedSample))
       assert.equal(failedSample.hasTransfer, false)
       const transfer = await page.evaluate(`(() => {
-        const status = ${getTooltip('latency-history')}.querySelector('[data-measurement-transfer]')
+        const panel = ${getTooltip('latency-history')}
+        const footer = panel.querySelector('[data-measurement-transfer]')
+        const rows = [...panel.querySelectorAll('[data-measurement-sample]')]
+        const style = getComputedStyle(footer)
+        const boxStyle = getComputedStyle(panel.closest('.tippy-box'))
         return {
-          sample: status.closest('[data-measurement-sample]')?.innerText,
-          text: status.innerText,
-          indent: parseFloat(getComputedStyle(status).paddingInlineStart),
-          belowTimestamp: status.getBoundingClientRect().top >=
-            status.closest('[data-measurement-sample]').querySelector('time').getBoundingClientRect().bottom - 1,
+          count: rows.length,
+          separate: footer.parentElement === panel && footer === panel.lastElementChild,
+          belowHistory: footer.getBoundingClientRect().top >= rows.at(-1).getBoundingClientRect().bottom - 1,
+          text: footer.querySelector('span').innerText,
+          dateTime: footer.querySelector('time')?.dateTime ?? null,
+          borderWidth: style.borderBlockStartWidth,
+          nativeBorder: style.borderBlockStartColor === boxStyle.borderBlockStartColor,
+          nestedStatus: !!panel.querySelector('[data-measurement-sample] [data-measurement-transfer]'),
         }
       })()`)
-      assert.match(transfer.sample, /12351 ms/)
-      assert.equal(
-        transfer.text.replace(/\s+/g, ' ').trim(),
-        russian ? 'Передача данных: не удалась' : 'Data transfer: failed',
+      assert.equal(transfer.count, 12)
+      assert.ok(
+        transfer.separate && transfer.belowHistory && !transfer.nestedStatus,
+        JSON.stringify(transfer),
       )
-      assert.ok(transfer.indent > 0 && transfer.belowTimestamp)
+      assert.equal(transfer.borderWidth, '1px')
+      assert.ok(transfer.nativeBorder)
+      const status = russian
+        ? ok
+          ? 'Передача данных: ОК'
+          : 'Передача данных: не удалась'
+        : 'Data transfer: OK'
+      assert.equal(transfer.text.replace(/\s+/g, ' ').trim(), status)
+      assert.equal(transfer.dateTime, separatelyTimed ? transferTime : null)
       assert.equal(await page.evaluate(`document.querySelector('${historyBadge}').title`), '')
       assert.ok(
         await page.evaluate(`(() => {
@@ -213,6 +244,13 @@ try {
       })()`),
         'Stale latency did not fit in the pill',
       )
+
+      if (separatelyTimed) {
+        console.log(
+          '/ui/ 320px: separate transfer time appears when it differs from the latest delay',
+        )
+        continue
+      }
 
       const weightBadge = `${card} [data-testid=smart-weight-history]`
       await until(

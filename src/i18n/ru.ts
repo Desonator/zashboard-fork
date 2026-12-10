@@ -106,7 +106,7 @@ const ru: LANG_MESSAGE = {
   settings: 'Настройки',
   speedtestUrl: 'URL теста скорости',
   dataTransferLabel: 'Передача данных:',
-  dataTransferStatusOk: 'успешно',
+  dataTransferStatusOk: 'ОК',
   dataTransferStatusFailed: 'не удалась',
   smartWeightHistoryEmpty: 'История появится после первого снимка весов.',
   providerHealthSummary: 'Доступно узлов: {available}/{total}',
