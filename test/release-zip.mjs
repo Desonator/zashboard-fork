@@ -27,6 +27,10 @@ try {
     'recovery.mjs',
     'connection-route-model.mjs',
     'connection-route.mjs',
+    'asclash-luci.mjs',
+    'backend-diagnostics.mjs',
+    'data-freshness.mjs',
+    'data-freshness-browser.mjs',
   ]) {
     execFileSync(process.execPath, [join(import.meta.dirname, name)], {
       env: { ...process.env, ZASHBOARD_TEST_DIST_DIR: dist },

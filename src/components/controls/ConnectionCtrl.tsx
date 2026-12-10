@@ -21,8 +21,10 @@ import {
   toggleAllConnectionCardGroups,
 } from '@/helper/connection-card-groups'
 import {
+  clearConnectionRouteFilter,
   connectionCardGroupKey,
   connectionFilter,
+  connectionRouteFilter,
   connectionSortDirection,
   connectionSortType,
   isClosedConnection,
@@ -61,6 +63,7 @@ import ConnectionTabs from './ConnectionTabs.vue'
 import SourceIPFilter from './SourceIPFilter.vue'
 
 const handlerClickCloseAll = () => {
+  if (connectionRouteFilter.value) return
   const targets = renderConnections.value.filter((conn) => !isClosedConnection(conn))
 
   if (!targets.length) {
@@ -111,6 +114,7 @@ export default defineComponent({
       )
 
     return () => {
+      const exact = connectionRouteFilter.value
       const sortForCards = (
         <div class={`join flex-1 ${isLargeCtrlsBar.value ? 'min-w-46' : ''}`}>
           <SelectInput
@@ -291,24 +295,26 @@ export default defineComponent({
 
       const buttons = (
         <>
-          <button
-            class="btn btn-circle btn-sm"
-            onClick={() => {
-              quickFilterEnabled.value = !quickFilterEnabled.value
-              updateTip(quickFilterEnabled.value ? t('showConnection') : t('hideConnection'))
-            }}
-            onMouseenter={(e) =>
-              showTip(e, quickFilterEnabled.value ? t('showConnection') : t('hideConnection'), {
-                appendTo: 'parent',
-              })
-            }
-          >
-            {quickFilterEnabled.value ? (
-              <LinkSlashIcon class="h-4 w-4" />
-            ) : (
-              <LinkIcon class="h-4 w-4" />
-            )}
-          </button>
+          {!exact && (
+            <button
+              class="btn btn-circle btn-sm"
+              onClick={() => {
+                quickFilterEnabled.value = !quickFilterEnabled.value
+                updateTip(quickFilterEnabled.value ? t('showConnection') : t('hideConnection'))
+              }}
+              onMouseenter={(e) =>
+                showTip(e, quickFilterEnabled.value ? t('showConnection') : t('hideConnection'), {
+                  appendTo: 'parent',
+                })
+              }
+            >
+              {quickFilterEnabled.value ? (
+                <LinkSlashIcon class="h-4 w-4" />
+              ) : (
+                <LinkIcon class="h-4 w-4" />
+              )}
+            </button>
+          )}
           <button
             class="btn btn-circle btn-sm"
             onClick={() => {
@@ -320,7 +326,7 @@ export default defineComponent({
           {can('connectionsClose') && (
             <button
               class="btn btn-circle btn-sm"
-              disabled={isClosedOnlyView.value}
+              disabled={isClosedOnlyView.value || !!connectionRouteFilter.value}
               onClick={handlerClickCloseAll}
             >
               <XMarkIcon class="h-4 w-4" />
@@ -348,24 +354,57 @@ export default defineComponent({
               {buttons}
             </div>
           )}
-          <div class="join w-full">
-            <SourceIPFilter class="join-item w-40" />
-            {searchInput}
-          </div>
+          {!exact && (
+            <div class="join w-full">
+              <SourceIPFilter class="join-item w-40" />
+              {searchInput}
+            </div>
+          )}
         </div>
       ) : (
         <div class="flex items-center gap-2 p-2">
           <ConnectionTabs />
           {isConnectionCard.value && sortForCards}
-          <SourceIPFilter class="w-40" />
-          <div class="flex flex-1">{searchInput}</div>
+          {!exact && <SourceIPFilter class="w-40" />}
+          <div class="flex flex-1">{!exact && searchInput}</div>
           {toggleGroupsButton}
           {settingsModal}
           {buttons}
         </div>
       )
 
-      return <CtrlsBar>{content}</CtrlsBar>
+      const filterLabels = {
+        domain: 'connectionRouteFilterDomain',
+        rule: 'connectionRouteFilterRule',
+        outbound: 'connectionRouteFilterOutbound',
+      } as const
+      return (
+        <CtrlsBar>
+          {content}
+          {exact && (
+            <div
+              class="flex items-center gap-2 px-2 pb-2"
+              data-testid="connection-route-active-filter"
+            >
+              <span
+                class="text-base-content/70 min-w-0 flex-1 truncate text-xs"
+                role="status"
+              >
+                {t(filterLabels[exact.kind])}: {exact.value}
+                {exact.kind === 'rule' && exact.payload ? ': ' + exact.payload : ''}
+              </span>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs"
+                onClick={clearConnectionRouteFilter}
+                data-testid="connection-route-clear-filter"
+              >
+                {t('connectionRouteClearFilter')}
+              </button>
+            </div>
+          )}
+        </CtrlsBar>
+      )
     }
   },
 })

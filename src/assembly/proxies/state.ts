@@ -94,6 +94,10 @@ export const getLatencyByName = (proxyName: string, groupName?: string) => {
   return getLatencyMap(getTestUrlBucket(groupName)).value.get(proxyName) ?? NOT_CONNECTED
 }
 
+// Read exactly the history used by the badge without initializing empty API buckets.
+export const getDisplayedLatencyHistory = (proxyName: string, groupName?: string) =>
+  readHistory(proxyName, getTestUrlBucket(groupName))
+
 export const getHistoryByName = (proxyName: string, groupName?: string) => {
   if (groupName && independentLatencyTest && can('independentLatency')) {
     const proxyNode = proxyMap.value[proxyName]

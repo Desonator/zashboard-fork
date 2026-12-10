@@ -1,5 +1,6 @@
 import { probeClashChannel } from '@/api/clash'
 import { getRequestErrorMessage } from '@/helper/request-error'
+import { recordCoreResponse, recordSessionConnection } from '@/store/backend-diagnostics'
 import { nextBackendLinkEpoch, rejectedClashBackend } from '@/store/backend-link'
 import { activeBackend } from '@/store/setup'
 import type { Backend } from '@/types'
@@ -82,6 +83,7 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
   const fail = (message: string, reason: 'unreachable' | 'unauthorized' = 'unreachable') => {
     if (!ownsSession()) return
     ready = false
+    recordSessionConnection(backend, false)
     stopStreams()
     backendProbe.value = {
       uuid: backend.uuid,
@@ -99,6 +101,7 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
       if (rejected !== backend || !ownsSession()) return
       clearTimer()
       stop.abort()
+      recordCoreResponse(backend, 'unauthorized')
       fail('', 'unauthorized')
     },
     { flush: 'sync' },
@@ -129,12 +132,14 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
       if (!result.ok) {
         if (result.kind === 'unauthorized') rejectedClashBackend.value = backend
         else {
+          recordCoreResponse(backend, 'unreachable')
           fail(result.message)
           retryLater()
         }
         return
       }
 
+      recordCoreResponse(backend, 'reachable', result.version)
       if (!ready) {
         setClashVersion(result.version ?? '')
         await refreshSnapshot()
@@ -143,6 +148,7 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
         ready = true
         stale = true
       }
+      recordSessionConnection(backend, true)
       backendProbe.value = {
         uuid: backend.uuid,
         status: 'connected',

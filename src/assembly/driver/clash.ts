@@ -41,6 +41,7 @@ import {
 } from '@/api/clash'
 import { proxyMap } from '@/assembly/proxies/state'
 import { PROXY_TYPE } from '@/constant'
+import { observeProviderRequest, type ProviderFeature } from '@/store/backend-diagnostics'
 import { activeBackend } from '@/store/setup'
 import type { Backend, ClashConnectionRawMessage, Connection, Log, NodeRank } from '@/types'
 import { head } from 'lodash'
@@ -164,6 +165,32 @@ const readOptionalClashApi = async <T>(read: Promise<T>) => {
   }
 }
 
+const readProviders = async <T>(
+  feature: ProviderFeature,
+  read: () => Promise<{ data: { providers: Record<string, T> } }>,
+  include: (provider: T) => boolean = () => true,
+) => {
+  const report = observeProviderRequest(feature, activeBackend.value)
+  try {
+    const response = await readOptionalClashApi(read())
+    if (!response) {
+      report('unsupported')
+      return []
+    }
+    const value = response.data?.providers
+    if (!value || Array.isArray(value) || typeof value !== 'object') {
+      report('unavailable')
+      return []
+    }
+    const providers = Object.values(value).filter(include)
+    report(providers.length ? 'ready' : 'empty')
+    return providers
+  } catch (error) {
+    report('unavailable')
+    throw error
+  }
+}
+
 const withoutBulkSmartWeights = new WeakSet<Backend>()
 const smartWeightLimit = pLimit(3)
 
@@ -218,16 +245,18 @@ export const clashDriver: Driver = {
 
   proxies: {
     fetch: async () => {
-      const [proxyRes, providerRes] = await Promise.all([
+      const [proxyRes, providers] = await Promise.all([
         fetchProxiesAPI(),
-        readOptionalClashApi(fetchProxyProviderAPI()),
+        readProviders(
+          'proxyProviders',
+          fetchProxyProviderAPI,
+          (provider) => provider.name !== 'default' && provider.vehicleType !== 'Compatible',
+        ),
       ])
 
       return {
         proxies: proxyRes.data.proxies,
-        providers: Object.values(providerRes?.data.providers ?? {}).filter(
-          (provider) => provider.name !== 'default' && provider.vehicleType !== 'Compatible',
-        ),
+        providers,
       }
     },
     select: (group, name) => done(selectProxyAPI(group, name)),
@@ -246,9 +275,9 @@ export const clashDriver: Driver = {
 
   rules: {
     fetch: async () => {
-      const [ruleRes, providerRes] = await Promise.all([
+      const [ruleRes, providers] = await Promise.all([
         fetchRulesAPI(),
-        readOptionalClashApi(fetchRuleProvidersAPI()),
+        readProviders('ruleProviders', fetchRuleProvidersAPI),
       ])
 
       return {
@@ -260,7 +289,7 @@ export const clashDriver: Driver = {
             proxy: proxy.startsWith('route(') ? proxy.slice(6, -1) : proxy,
           }
         }),
-        providers: Object.values(providerRes?.data.providers ?? {}),
+        providers,
       }
     },
     updateProvider: (name) => done(updateRuleProviderAPI(name)),

@@ -54,12 +54,11 @@
             <span>{{ subscriptionInfo.expireStr }}</span>
           </div>
         </div>
-        <div
-          class="text-base-content/60 text-xs"
-          @mouseenter="showUpdatedAtTip"
-        >
-          {{ $t('updated') }} {{ fromNow(proxyProvider.updatedAt) }}
-        </div>
+        <ProviderFreshness
+          :updated-at="proxyProvider.updatedAt"
+          :vehicle-type="proxyProvider.vehicleType"
+          class="text-xs"
+        />
       </div>
     </template>
     <template v-slot:preview>
@@ -78,7 +77,7 @@ import { proxyProviderHealthCheck, updateProxyProvider } from '@/assembly/proxie
 import { useBounceOnVisible } from '@/composables/use-bounce-on-visible'
 import { useRenderProxyList } from '@/composables/use-render-proxy-list'
 import { notifyRequestError } from '@/helper/request-error'
-import { fromNow, prettyBytesHelper } from '@/helper/utils'
+import { prettyBytesHelper } from '@/helper/utils'
 import { fetchProxies } from '@/assembly/proxies'
 import { proxyProviederList } from '@/assembly/proxies'
 import { ArrowPathIcon, BoltIcon } from '@heroicons/vue/24/outline'
@@ -88,6 +87,7 @@ import { twMerge } from 'tailwind-merge'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CollapseCard from '../common/CollapseCard.vue'
+import ProviderFreshness from '../common/ProviderFreshness.vue'
 import ProxiesContent from './ProxiesContent.vue'
 import ProxyPreview from './ProxyPreview.vue'
 
@@ -116,22 +116,9 @@ const providerHealthTitle = computed(() => {
   })
 })
 
-const updatedAtTitle = computed(() => {
-  const timestamp = proxyProvider.value.updatedAt
-
-  return timestamp
-    ? t('providerUpdatedAt', { time: dayjs(timestamp).format('YYYY-MM-DD HH:mm:ss') })
-    : ''
-})
-
 const showProviderHealthTip = (event: MouseEvent) => {
   if (!providerHealthTitle.value) return
   showTip(event, providerHealthTitle.value, { delay: [500, 0], touch: false })
-}
-
-const showUpdatedAtTip = (event: MouseEvent) => {
-  if (!updatedAtTitle.value) return
-  showTip(event, updatedAtTitle.value, { delay: [500, 0], touch: false })
 }
 
 const subscriptionInfo = computed(() => {

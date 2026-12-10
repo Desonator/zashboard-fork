@@ -68,12 +68,13 @@ import {
 } from '@/helper/rules'
 import { RULE_TAB_TYPE } from '@/constant'
 import { notifyRequestError } from '@/helper/request-error'
-import { fromNow, PROXIES_PARENT_CLASS } from '@/helper/utils'
+import { PROXIES_PARENT_CLASS } from '@/helper/utils'
 import { displayLatencyInRule, displayNowNodeInRule } from '@/store/settings'
 import type { Rule, RuleProvider } from '@/types'
 import { ArrowPathIcon } from '@heroicons/vue/24/outline'
 import type { ColumnDef } from '@tanstack/vue-table'
-import dayjs from 'dayjs'
+import ProviderFreshness from '@/components/common/ProviderFreshness.vue'
+import { parseFreshnessTime } from '@/helper/data-freshness'
 import { computed, h, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -330,10 +331,12 @@ const providerColumns: ColumnDef<RuleProvider>[] = [
   {
     header: () => t('updated'),
     id: 'updatedAt',
-    accessorFn: (provider) => fromNow(provider.updatedAt),
-    sortingFn: (prev, next) =>
-      dayjs(prev.original.updatedAt).valueOf() - dayjs(next.original.updatedAt).valueOf(),
-    cell: ({ getValue }) => h('span', {}, String(getValue() ?? '')),
+    accessorFn: (provider) => parseFreshnessTime(provider.updatedAt) ?? 0,
+    cell: ({ row }) =>
+      h(ProviderFreshness, {
+        updatedAt: row.original.updatedAt,
+        vehicleType: row.original.vehicleType,
+      }),
     meta: { cellClass: 'w-40' },
   },
   {

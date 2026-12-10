@@ -76,6 +76,35 @@
     </template>
 
     <template #footer>
+      <div class="mt-3 flex flex-wrap gap-1">
+        <button
+          v-for="criterion in filters"
+          :key="criterion.kind"
+          :data-testid="'route-filter-by-' + criterion.kind"
+          class="btn btn-ghost btn-xs h-auto min-h-6 whitespace-normal"
+          type="button"
+          @click="filterBy(criterion)"
+        >
+          {{ t(filterActionKey[criterion.kind]) }}
+        </button>
+        <button
+          data-testid="route-copy-report"
+          class="btn btn-ghost btn-xs h-auto min-h-6 whitespace-normal"
+          type="button"
+          @click="copyReport"
+        >
+          {{ t('connectionRouteCopyRedacted') }}
+        </button>
+      </div>
+      <textarea
+        v-if="manualReport"
+        ref="reportField"
+        :value="manualReport"
+        :aria-label="t('connectionRouteCopyManually')"
+        class="textarea textarea-bordered mt-2 w-full text-xs"
+        rows="4"
+        readonly
+      />
       <p class="text-base-content/60 mt-3 text-xs leading-relaxed">
         {{ t('connectionRouteObservedOnly') }}
       </p>
@@ -84,13 +113,54 @@
 </template>
 
 <script setup lang="ts">
-import { explainClashConnectionRoute } from '@/helper/clash-connection-route'
+import {
+  connectionRouteCriterion,
+  createPrivateConnectionRouteReport,
+  explainClashConnectionRoute,
+  type ConnectionRouteCriterion,
+} from '@/helper/clash-connection-route'
+import { showNotification } from '@/helper/notification'
+import { setConnectionRouteFilter } from '@/store/connections'
 import type { ClashConnectionRawMessage } from '@/types'
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConnectionDetailSection from './ConnectionDetailSection.vue'
 
 const props = defineProps<{ connection: ClashConnectionRawMessage }>()
+const emit = defineEmits<{ filter: [] }>()
 const { t } = useI18n()
 const route = computed(() => explainClashConnectionRoute(props.connection))
+const filterActionKey = {
+  domain: 'connectionRouteFilterDomain',
+  rule: 'connectionRouteFilterRule',
+  outbound: 'connectionRouteFilterOutbound',
+} as const
+const filters = computed(() =>
+  (['domain', 'rule', 'outbound'] as const).flatMap((kind) => {
+    const criterion = connectionRouteCriterion(route.value, kind)
+    return criterion ? [criterion] : []
+  }),
+)
+const filterBy = (criterion: ConnectionRouteCriterion) => {
+  setConnectionRouteFilter(criterion)
+  emit('filter')
+}
+
+const manualReport = ref('')
+const reportField = ref<HTMLTextAreaElement>()
+const copyReport = async () => {
+  const report = createPrivateConnectionRouteReport(route.value)
+  try {
+    await navigator.clipboard.writeText(report)
+    manualReport.value = ''
+    showNotification({ content: 'copySuccess', type: 'alert-success', timeout: 2000 })
+  } catch {
+    // HTTP on a LAN may not have the secure Clipboard API. Never claim success
+    // in this case; offer a selectable copy of the same redacted report.
+    manualReport.value = report
+    await nextTick()
+    reportField.value?.focus()
+    reportField.value?.select()
+  }
+}
 </script>

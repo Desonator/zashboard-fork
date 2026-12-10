@@ -61,6 +61,8 @@
           </button>
         </div>
 
+        <BackendDiagnosticsCard />
+
         <template v-if="otherBackends.length">
           <div class="divider my-0 text-xs">{{ $t('switchToAnotherBackend') }}</div>
           <div class="-mr-2 flex max-h-48 flex-col gap-1 overflow-y-auto pr-2">
@@ -104,6 +106,7 @@
 <script setup lang="ts">
 import { probeBackend } from '@/assembly/probe'
 import { startBackendSession } from '@/assembly/session'
+import BackendDiagnosticsCard from '@/components/overview/BackendDiagnosticsCard.vue'
 import { backendProbe } from '@/assembly/version'
 import { ROUTE_NAME } from '@/constant'
 import { describeConnectionError } from '@/helper/connectivity'

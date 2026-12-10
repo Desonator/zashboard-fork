@@ -74,8 +74,15 @@ try {
           localStorage.setItem('config/language', 'en');
           localStorage.setItem('config/auto-theme', 'false');
           localStorage.setItem('config/default-theme', '${theme}');
-          localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([profile]))});
-          localStorage.setItem('setup/active-uuid', 'route-fixture');`,
+          localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([profile, { ...profile, uuid: 'other-fixture', label: 'Test alternate profile' }]))});
+          localStorage.setItem('setup/active-uuid', 'route-fixture');
+          Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: async text => {
+              if (${managed}) throw new Error('test clipboard unavailable');
+              window.__routeReport = text;
+            } },
+          });`,
       })
       await page.goto(assets.url + '#/connections')
       for (let i = 0; i < fixtures.length; i++) {
@@ -140,6 +147,52 @@ try {
       console.log(
         `✓ ${width}px, ${managed ? 'ASClash' : 'regular'} profile: proxy, DIRECT, unknown route`,
       )
+      const selector = managed ? '[data-testid=connection-card]' : 'tbody tr'
+      const row = (index) =>
+        `[...document.querySelectorAll('${selector}')].find(n => n.textContent.includes('example-${index}.com'))`
+      const open = async (index) => {
+        await until(() => page.evaluate(`!!(${row(index)})`), 'fixture row missing')
+        await page.evaluate(`(${row(index)}).click()`)
+        await until(() => read(page, 'route-domain'), 'could not open route details')
+      }
+      const click = (id) => page.evaluate(`document.querySelector('[data-testid=${id}]').click()`)
+      await open(0)
+      await click('route-copy-report')
+      const copied = await page.evaluate(`window.__routeReport ??
+        document.querySelector('${routeSection} textarea')?.value`)
+      assert.match(copied, /Rule type: RULE-SET/)
+      assert.match(copied, /Chain: \[hop 1\] → \[hop 2\] → \[hop 3\]/)
+      assert.doesNotMatch(copied, /example|streaming|Node A|198\.18/)
+      await click('route-filter-by-rule')
+      await until(
+        () => page.evaluate(`!(${row(1)}) && !!(${row(0)})`),
+        'rule filter did not take effect',
+      )
+      await click('connection-route-clear-filter')
+      await open(1)
+      await click('route-filter-by-outbound')
+      await until(
+        () => page.evaluate(`!(${row(0)}) && !!(${row(1)})`),
+        'outbound filter did not take effect',
+      )
+      await click('connection-route-clear-filter')
+      await open(2)
+      await click('route-filter-by-domain')
+      await until(
+        () => page.evaluate(`!(${row(0)}) && !!(${row(2)})`),
+        'domain filter did not take effect',
+      )
+      await page.evaluate(
+        `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))`,
+      )
+      await until(
+        () =>
+          page.evaluate(`localStorage.getItem('setup/active-uuid') === 'other-fixture'
+        && !document.querySelector('[data-testid=connection-route-active-filter]')
+        && !!(${row(0)})`),
+        'filter was not cleared after switching profiles',
+      )
+      console.log(`✓ ${width}px: exact route filters, per-profile clearing and redacted report`)
     } finally {
       await page.close()
     }

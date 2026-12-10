@@ -4,6 +4,10 @@
       'latency-tag bg-base-100 h-5 w-10 rounded-xl text-xs select-none md:hover:shadow-sm',
       color,
     ]"
+    :aria-label="evidenceDescription"
+    :title="evidenceDescription"
+    data-testid="latency-freshness"
+    :data-freshness="evidence.stale ? 'stale' : evidence.outcome"
     @mouseenter="handlerHistoryTip"
   >
     <Transition name="latency-state">
@@ -11,16 +15,25 @@
         v-if="state === 'loading'"
         class="latency-state loading loading-dots loading-xs text-base-content/80"
       ></span>
+      <span
+        v-else-if="state === 'failed'"
+        class="latency-state font-semibold"
+        aria-hidden="true"
+        >×</span
+      >
       <BoltIcon
         v-else-if="state === 'empty'"
         class="latency-state text-base-content h-3 w-3"
       />
       <div
         v-else
-        ref="latencyRef"
         class="latency-state tabular-nums"
       >
-        {{ latency }}
+        <span
+          v-if="evidence.stale"
+          aria-hidden="true"
+          >~</span
+        ><span ref="latencyRef">{{ latency }}</span>
       </div>
     </Transition>
   </div>
@@ -30,7 +43,14 @@
 import { NOT_CONNECTED } from '@/constant'
 import { getColorForLatency } from '@/helper'
 import { useTooltip } from '@/composables/use-tooltip'
-import { getHistoryByName, getLatencyByName, getTestUrl, proxyMap } from '@/assembly/proxies'
+import {
+  getDisplayedLatencyHistory,
+  getLatencyByName,
+  getTestUrl,
+  proxyMap,
+} from '@/assembly/proxies'
+import { useFreshnessClock } from '@/composables/use-freshness-clock'
+import { describeLatencyEvidence, MEASUREMENT_STALE_MINUTES } from '@/helper/data-freshness'
 import { BoltIcon } from '@heroicons/vue/24/outline'
 import { CountUp } from 'countup.js'
 import dayjs from 'dayjs'
@@ -45,7 +65,7 @@ const handlerHistoryTip = (e: Event) => {
   const testUrl = group?.testUrl || (props.groupName ? getTestUrl(props.groupName) : '')
   const pingConfig = group?.pingConfig
   const pingConfigHistory = testUrl ? proxy?.extra?.[testUrl] : undefined
-  const history = getHistoryByName(props.name ?? '', props.groupName) ?? []
+  const history = getDisplayedLatencyHistory(props.name ?? '', props.groupName) ?? []
 
   if (!history.length) return
 
@@ -98,7 +118,8 @@ const handlerHistoryTip = (e: Event) => {
 
     time.textContent = dayjs(item.time).format('YYYY-MM-DD HH:mm:ss')
     time.classList.add('text-base-content/60')
-    latency.textContent = item.delay + 'ms'
+    latency.textContent =
+      item.delay === NOT_CONNECTED ? t('freshnessCheckFailed') : item.delay + 'ms'
     latency.className = getColorForLatency(item.delay)
 
     pingRow.classList.add('flex', 'h-5', 'items-center', 'gap-2', 'whitespace-nowrap')
@@ -146,6 +167,22 @@ const props = defineProps<{
 }>()
 const latencyRef = ref<HTMLElement | null>(null)
 const latency = computed(() => getLatencyByName(props.name ?? '', props.groupName))
+const now = useFreshnessClock()
+const evidence = computed(() =>
+  describeLatencyEvidence(getDisplayedLatencyHistory(props.name ?? '', props.groupName), now.value),
+)
+const evidenceDescription = computed(() => {
+  const { outcome, stale, timestamp } = evidence.value
+  if (outcome === 'missing') return t('freshnessNoMeasurement')
+  if (outcome === 'unknown') return t('freshnessMeasurementUnknown')
+  const result = outcome === 'failed' ? t('freshnessCheckFailed') : `${latency.value} ms`
+  if (timestamp === undefined) return `${result} · ${t('freshnessMeasurementUnknown')}`
+  const measuredAt = t('freshnessMeasuredAt', { time: new Date(timestamp).toLocaleString() })
+  const ageHint = stale
+    ? t('freshnessMeasurementAgeHint', { minutes: MEASUREMENT_STALE_MINUTES })
+    : ''
+  return [result, measuredAt, ageHint].filter(Boolean).join(' · ')
+})
 let countUp: CountUp | null = null
 let shownLatency = latency.value
 
@@ -189,13 +226,17 @@ onUnmounted(() => {
 })
 
 const color = computed(() => {
+  if (props.loading) return ''
+  if (evidence.value.stale || evidence.value.timestamp === undefined) return 'text-base-content/60'
+  if (evidence.value.outcome === 'failed') return 'text-error'
   return getColorForLatency(latency.value)
 })
 
-type LatencyState = 'loading' | 'empty' | 'value'
+type LatencyState = 'loading' | 'empty' | 'failed' | 'value'
 
 const state = computed<LatencyState>(() => {
   if (props.loading) return 'loading'
+  if (evidence.value.outcome === 'failed') return 'failed'
   if (latency.value === NOT_CONNECTED || !latency.value) return 'empty'
   return 'value'
 })

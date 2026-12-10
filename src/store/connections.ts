@@ -23,9 +23,13 @@ import {
   getInboundUserFromConnection,
   getNetworkTypeFromConnection,
 } from '@/helper'
+import {
+  matchesConnectionRouteCriterion,
+  type ConnectionRouteCriterion,
+} from '@/helper/clash-connection-route'
 import { toSearchRegex } from '@/helper/search'
 import type { Connection } from '@/types'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   connectionCardLines,
   connectionTableColumns,
@@ -33,6 +37,7 @@ import {
   proxyChainDirection,
   showFullProxyChain,
 } from './settings'
+import { activeBackend } from './setup'
 
 export const connectionTabShow = ref(CONNECTION_TAB_TYPE.ACTIVE)
 export const showClosedOnly = useStorage<boolean>('config/connection-show-closed-only', false)
@@ -64,6 +69,16 @@ export const quickFilterEnabled = useStorage<boolean>('config/quick-filter-enabl
 export const connectionFilter = ref('')
 export const searchHiddenColumns = useStorage<boolean>('config/search-hidden-columns', false)
 export const sourceIPFilter = ref<string[] | null>(null)
+
+const routeCriterion = ref<ConnectionRouteCriterion | null>(null)
+export const connectionRouteFilter = computed(() => routeCriterion.value)
+export const clearConnectionRouteFilter = () => {
+  routeCriterion.value = null
+}
+export const setConnectionRouteFilter = (criterion: ConnectionRouteCriterion) => {
+  if (activeBackend.value?.type === 'clash') routeCriterion.value = criterion
+}
+watch(activeBackend, clearConnectionRouteFilter, { flush: 'sync' })
 
 const isDesc = computed(() => {
   return connectionSortDirection.value === SORT_DIRECTION.DESC
@@ -154,7 +169,12 @@ const filterConnections = (items: readonly Connection[]) => {
 export const filteredActiveConnections = computed(() => filterConnections(activeConnections.value))
 
 export const renderConnections = computed(() => {
-  const filtered = filterConnections(connections.value)
+  const criterion = routeCriterion.value
+  const filtered = criterion
+    ? connections.value.filter(
+        (conn) => 'metadata' in conn && matchesConnectionRouteCriterion(conn, criterion),
+      )
+    : filterConnections(connections.value)
 
   const sortType = isConnectionCard.value ? connectionSortType.value : SORT_TYPE.HOST
   const getSortKey = sortKeyFunctionMap[sortType]

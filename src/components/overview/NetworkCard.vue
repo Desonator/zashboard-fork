@@ -4,10 +4,12 @@
       <ConnectionStatus />
       <IPCheck />
     </div>
+    <BackendDiagnosticsCard class="mt-3" />
   </div>
 </template>
 
 <script setup lang="ts">
+import BackendDiagnosticsCard from '@/components/overview/BackendDiagnosticsCard.vue'
 import ConnectionStatus from '@/components/overview/ConnectionStatus.vue'
 import IPCheck from '@/components/overview/IPCheck.vue'
 </script>
