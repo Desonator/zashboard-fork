@@ -14,7 +14,7 @@
     <div class="relative min-w-0 flex-1">
       <div
         ref="scrollElement"
-        class="smart-status-scroll flex w-full min-w-0 flex-nowrap select-none overflow-x-auto overscroll-x-contain scrollbar-hidden md:cursor-grab md:active:cursor-grabbing"
+        class="smart-status-scroll scrollbar-hidden flex w-full min-w-0 flex-nowrap overflow-x-auto overscroll-x-contain select-none md:cursor-grab md:active:cursor-grabbing"
         @scroll.passive="updateScrollFades"
         @pointerdown="startPointerDrag"
         @pointermove="movePointerDrag"
@@ -55,10 +55,16 @@
       ></div>
     </div>
   </div>
+  <div
+    v-else-if="smartStatusMessage"
+    class="bg-base-100 rounded-xl px-3 py-2 text-xs"
+  >
+    {{ t(smartStatusMessage) }}
+  </div>
 </template>
 
 <script setup lang="ts">
-import { getLatencyByName, proxyMap, smartWeightsMap } from '@/assembly/proxies'
+import { getLatencyByName, proxyMap, smartWeightsMap, smartWeightsStatus } from '@/assembly/proxies'
 import { useTooltip } from '@/composables/use-tooltip'
 import { getColorForLatency } from '@/helper'
 import type { NodeRank } from '@/types'
@@ -67,6 +73,18 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
+const smartStatusMessage = computed(() => {
+  switch (smartWeightsStatus.value) {
+    case 'empty':
+      return 'smartWeightsEmpty'
+    case 'unsupported':
+      return 'smartWeightsUnsupported'
+    case 'unavailable':
+      return 'smartWeightsUnavailable'
+    default:
+      return ''
+  }
+})
 const { showTip } = useTooltip()
 const scrollElement = ref<HTMLElement | null>(null)
 const hasScrollLeft = ref(false)

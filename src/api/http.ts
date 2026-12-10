@@ -4,6 +4,7 @@ import { activeBackend, activeUuid, backendManagerView, openBackendManager } fro
 import type { Backend } from '@/types'
 import axios, { type AxiosError, CanceledError } from 'axios'
 import { nextTick } from 'vue'
+import { isAsclashOwnedRequest } from './asclash-policy'
 import { daeBearer, dropDaeSession, ensureDaeSession, isDaePasswordMode } from './dae-auth'
 
 declare module 'axios' {
@@ -26,6 +27,14 @@ axios.interceptors.request.use(async (config) => {
 
   if (config.daeReauth && !matchesBackend(config, backend)) {
     throw new CanceledError('Backend changed before retry')
+  }
+
+  if (
+    backend?.type === 'clash' &&
+    backend.managedBy === 'asclash' &&
+    isAsclashOwnedRequest(config.method, config.url)
+  ) {
+    throw new CanceledError('This operation is managed by ASClash in LuCI')
   }
 
   if (backend) {

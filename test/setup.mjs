@@ -49,7 +49,20 @@ const answerVersion = async (mode, req, res, headers = {}) => {
   return forward(res, mock.url, req.url, headers)
 }
 
-const state = { origin: 'offline', local: 'offline', originProbes: 0, localProbes: 0 }
+const state = {
+  origin: 'offline',
+  local: 'offline',
+  originProbes: 0,
+  localProbes: 0,
+  partialApi: false,
+  perGroupRequests: 0,
+}
+const testGroup = 'ASClash Smart'
+const testNode = 'Fixture node'
+const respond = (res, status, data) => {
+  res.writeHead(status, { 'content-type': 'application/json' })
+  res.end(JSON.stringify(data))
+}
 
 const originServer = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname
@@ -58,6 +71,29 @@ const originServer = createServer(async (req, res) => {
     return answerVersion(state.origin, req, res)
   }
   if (path.startsWith('/ui/')) return forward(res, assets.url, req.url.slice(3))
+  if (state.partialApi) {
+    if (['/providers/proxies', '/providers/rules', '/group/weights'].includes(path)) {
+      return respond(res, 404, {})
+    }
+    if (path === '/proxies') {
+      return respond(res, 200, {
+        proxies: Object.assign({}, mock.proxies, {
+          [testGroup]: {
+            name: testGroup,
+            type: 'Smart',
+            all: [testNode],
+            now: testNode,
+            history: [],
+          },
+          [testNode]: { name: testNode, type: 'Direct', history: [] },
+        }),
+      })
+    }
+    if (path === '/group/' + encodeURIComponent(testGroup) + '/weights') {
+      state.perGroupRequests++
+      return respond(res, 200, { weights: [{ Name: testNode, Weight: 123, Rank: '1' }] })
+    }
+  }
   return forward(res, mock.url, req.url)
 })
 
@@ -119,9 +155,20 @@ const run = async (
     login,
     form,
     probes,
+    backendCount,
+    scrubSecret = false,
+    partialApi = false,
+    verify = null,
   },
 ) => {
-  Object.assign(state, { origin: originMode, local, originProbes: 0, localProbes: 0 })
+  Object.assign(state, {
+    origin: originMode,
+    local,
+    originProbes: 0,
+    localProbes: 0,
+    partialApi,
+    perGroupRequests: 0,
+  })
   const page = await browser.newPage()
   try {
     await page.call('Page.addScriptToEvaluateOnNewDocument', {
@@ -142,16 +189,18 @@ const run = async (
 
     if (login) {
       assert.notEqual(
-        await waitFor(() =>
-          page.evaluate(
-            `location.hash.includes('proxies') && !!localStorage.getItem('setup/active-uuid')`,
-          ),
-        ),
+        await waitFor(async () => {
+          if (!(await page.evaluate(`location.hash.includes('proxies')`))) return false
+          const active = await page.evaluate(`localStorage.getItem('setup/active-uuid')`)
+          const backends = await readBackends(page)
+          const profile = backends?.find((item) => item.uuid === active)
+          return !!profile && Object.entries(login).every(([key, value]) => profile[key] === value)
+        }),
         null,
         'did not log in',
       )
       const backends = await readBackends(page)
-      assert.equal(backends.length, initial.length || 1)
+      assert.equal(backends.length, backendCount ?? (initial.length || 1))
       const active = await page.evaluate(`localStorage.getItem('setup/active-uuid')`)
       const backend = backends.find((item) => item.uuid === active)
       assert.ok(backend, 'active backend is not saved')
@@ -175,6 +224,8 @@ const run = async (
       assert.deepEqual(await readBackends(page), initial)
     }
 
+    if (scrubSecret) assert.equal(await page.evaluate("location.href.includes('secret=')"), false)
+
     if (probes) {
       const probed = { origin: state.originProbes > 0, local: state.localProbes > 0 }
       assert.deepEqual(
@@ -183,6 +234,7 @@ const run = async (
         'unexpected probes',
       )
     }
+    if (verify) await verify(page)
     console.log(`✓ ${name}`)
   } finally {
     await page.close()
@@ -270,6 +322,52 @@ try {
       login: { port: originPort, password: SECRET },
     })
   }
+
+  console.log('ASClash managed launch')
+  await run('ASClash flag and fragment secret are applied to a new same-origin profile', {
+    origin: 'secret',
+    query: `#/proxies?managedBy=asclash&secret=${SECRET}`,
+    login: { port: originPort, password: SECRET, managedBy: 'asclash' },
+    scrubSecret: true,
+  })
+  await run('ASClash launch reuses an existing matching profile', {
+    origin: 'online',
+    query: '#/proxies?managedBy=asclash',
+    initial: [{ ...savedBackend, port: originPort }],
+    login: { uuid: 'saved', managedBy: 'asclash' },
+  })
+
+  await run('ASClash launch does not overwrite or use a saved profile for another endpoint', {
+    origin: 'online',
+    query: '#/proxies?managedBy=asclash',
+    initial: [savedBackend],
+    backendCount: 2,
+    login: { port: originPort, managedBy: 'asclash' },
+    verify: async (page) => {
+      const backends = await readBackends(page)
+      assert.deepEqual(
+        backends.find((entry) => entry.uuid === 'saved'),
+        savedBackend,
+      )
+    },
+  })
+  await run('missing provider endpoints keep base proxies and use per-group Smart weights', {
+    origin: 'online',
+    query: '#/proxies?managedBy=asclash',
+    login: { port: originPort, managedBy: 'asclash' },
+    partialApi: true,
+    verify: async (page) => {
+      const row = await waitFor(() =>
+        page.evaluate(`(() => {
+        const uuid = localStorage.getItem('setup/active-uuid')
+        const rows = JSON.parse(localStorage.getItem('cache/smart-weight-history:' + uuid) ?? '[]')
+        return rows.some((row) => row.groupName === 'ASClash Smart' && row.weight === 123)
+      })()`),
+      )
+      assert.ok(row, 'Smart weights did not arrive through the per-group endpoint')
+      assert.ok(state.perGroupRequests > 0)
+    },
+  })
 
   console.log('Same origin')
   await run('origin logs in', {

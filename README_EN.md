@@ -19,6 +19,17 @@ Zashboard is a web dashboard for managing proxies and monitoring a network core 
 
 ## Features added by this fork
 
+### Using ASClash
+
+Enable **Managed by ASClash** in the Clash backend form, or launch the dashboard with
+`managedBy=asclash` in the URL fragment (for example `/ui/#/proxies?managedBy=asclash`
+for a same-origin API). The setting is stored per backend. Manage configuration, rules,
+providers and updates in LuCI; Zashboard keeps diagnostics, proxy selection and latency tests.
+This restricts the dashboard client, not the permissions of the underlying API credentials.
+
+The release workflow also builds `dist-no-fonts.zip` without bundled text fonts for
+devices with less storage. Use a release that actually contains the asset.
+
 ### Smart groups
 
 When the core reports groups with `type: smart` and exposes Smart weights, the dashboard can show:
@@ -45,7 +56,7 @@ Weight history is stored locally in the browser and kept separately for each bac
 In Prizrak-Core, `interval` sets the check period, but `lazy` defaults to `true`: background checks are skipped while a group is not selected, so its history does not grow. Set `lazy: false` on the group if you want its history to update even when it is not selected. This also applies to the additional `ping-config` checks.
 
 ```yaml
-- name: "Primary"
+- name: 'Primary'
   type: fallback
   url: https://captive.apple.com/generate_204
   interval: 60

@@ -18,6 +18,11 @@ import ReconnectingWebSocket from 'reconnectingwebsocket'
 import { shallowRef } from 'vue'
 import './http'
 
+export class SmartWeightsUnsupportedError extends Error {}
+
+export const isMissingClashEndpoint = (error: unknown) =>
+  axios.isAxiosError(error) && [404, 405, 501].includes(error.response?.status ?? error.status ?? 0)
+
 export const fetchClashVersion = () => axios.get<{ version: string }>('/version')
 
 export const fetchProxiesAPI = () => {
@@ -261,6 +266,9 @@ export const fetchSmartWeightsAPI = () => {
     weights: Record<string, NodeRank[]>
   }>(`/group/weights`)
 }
+
+export const fetchOneSmartGroupWeightsAPI = (group: string) =>
+  axios.get<{ weights: NodeRank[] }>(`/group/${encodeURIComponent(group)}/weights`)
 
 export const flushSmartGroupWeightsAPI = () => {
   return axios.post(`/cache/smart/flush`)

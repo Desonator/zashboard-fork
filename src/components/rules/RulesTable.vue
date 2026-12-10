@@ -48,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import { can } from '@/assembly/backend'
 import { renderRules, renderRulesProvider, rulesFilter, rulesTabShow } from '@/store/rules'
 import DialogWrapper from '@/components/common/DialogWrapper.vue'
 import HighlightText from '@/components/common/HighlightText.vue'
@@ -262,7 +263,7 @@ const ruleColumns: ColumnDef<Rule>[] = [
     cell: ({ row }) => {
       const rule = row.original
 
-      if (!rule.uuid && !rule.extra) {
+      if (!can('ruleToggle') || (!rule.uuid && !rule.extra)) {
         return null
       }
 
@@ -281,7 +282,7 @@ const ruleColumns: ColumnDef<Rule>[] = [
     id: 'actions',
     enableSorting: false,
     cell: ({ row }) =>
-      isUpdateableRuleSet(row.original)
+      can('ruleProviderUpdate') && isUpdateableRuleSet(row.original)
         ? updateButton(row.original.payload, () => updateProviderHandler(row.original.payload))
         : null,
     meta: { cellClass: 'w-20' },
@@ -340,7 +341,7 @@ const providerColumns: ColumnDef<RuleProvider>[] = [
     id: 'actions',
     enableSorting: false,
     cell: ({ row }) =>
-      row.original.vehicleType === 'Inline'
+      !can('ruleProviderUpdate') || row.original.vehicleType === 'Inline'
         ? null
         : updateButton(row.original.name, () => updateProviderHandler(row.original.name)),
     meta: { cellClass: 'w-20' },

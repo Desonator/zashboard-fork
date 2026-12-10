@@ -17,6 +17,7 @@
           :id="`port-${port.key}`"
           :value="configs?.[port.key] ?? ''"
           class="input input-sm border-transparent text-center shadow-none"
+          :readonly="!can('configPatch')"
           type="number"
           inputmode="numeric"
           min="0"
@@ -29,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import { can } from '@/assembly/backend'
 import { configs, updateConfigs } from '@/assembly/config'
 import { notifyRequestError } from '@/helper/request-error'
 import { useElementSize } from '@vueuse/core'

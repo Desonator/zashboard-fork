@@ -5,6 +5,8 @@ import { daeCapabilities } from './capabilities'
 
 export enum Core {
   Mihomo = 'mihomo',
+  Prizrak = 'prizrak',
+  ClashCompatible = 'clash-compatible',
   Honk = 'honk',
   Dae = 'dae',
   Unknown = 'unknown',
@@ -41,6 +43,8 @@ export type Cap =
   | 'proxyProviderUpdate'
   | 'proxyProviderHealthCheck'
   | 'ruleProviders'
+  | 'ruleProviderUpdate'
+  | 'ruleToggle'
   | 'flushDNSCache'
   | 'flushFakeIP'
   | 'dnsQuery'
@@ -67,8 +71,28 @@ export type Cap =
 
 type Caps = Partial<Record<Cap, boolean>>
 
+export const isAsclashManaged = computed(
+  () => activeBackend.value?.type === 'clash' && activeBackend.value.managedBy === 'asclash',
+)
+
+const asclashManagedOperations = new Set<Cap>([
+  'coreUpgrade',
+  'coreRestart',
+  'dashboardUpgrade',
+  'reloadConfigs',
+  'updateGeoDatabase',
+  'syncSettings',
+  'coreUpdateCheck',
+  'configPatch',
+  'proxyProviderUpdate',
+  'flushDNSCache',
+  'flushFakeIP',
+  'ruleProviderUpdate',
+  'ruleToggle',
+])
+
 const clashCaps = computed<Caps>(() => {
-  const mihomo = core.value === Core.Mihomo
+  const mihomo = [Core.Mihomo, Core.Prizrak, Core.ClashCompatible].includes(core.value)
   const honk = core.value === Core.Honk
   const mihomoOrForkCore = mihomo || isForkCoreOverride.value
 
@@ -92,6 +116,8 @@ const clashCaps = computed<Caps>(() => {
     proxyProviderUpdate: true,
     proxyProviderHealthCheck: true,
     ruleProviders: true,
+    ruleProviderUpdate: true,
+    ruleToggle: true,
     flushDNSCache: true,
     flushFakeIP: true,
     dnsQuery: true,
@@ -148,6 +174,8 @@ const soft = computed<Caps>(() =>
 
 export const can = (cap: Cap): boolean => {
   if (!activeBackend.value) return false
+
+  if (isAsclashManaged.value && asclashManagedOperations.has(cap)) return false
 
   return soft.value[cap] === true
 }

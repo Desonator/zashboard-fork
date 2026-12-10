@@ -43,7 +43,7 @@
             />
           </span>
           <button
-            v-if="isUpdateableRuleSet"
+            v-if="isUpdateableRuleSet && can('ruleProviderUpdate')"
             :class="
               twMerge(
                 'btn btn-circle btn-ghost btn-xs -mt-[2px] ml-1',
@@ -63,7 +63,7 @@
         </div>
         <div class="flex items-center gap-2">
           <input
-            v-if="rule.uuid || rule.extra"
+            v-if="(rule.uuid || rule.extra) && can('ruleToggle')"
             type="checkbox"
             class="toggle"
             :checked="!isDisabled"
@@ -101,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import { can } from '@/assembly/backend'
 import { rulesFilter } from '@/store/rules'
 import { useBounceOnVisible } from '@/composables/use-bounce-on-visible'
 import { useRuleHitTooltip } from '@/composables/use-rule-hit-tooltip'

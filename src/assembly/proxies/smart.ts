@@ -1,3 +1,4 @@
+import { SmartWeightsUnsupportedError } from '@/api/clash'
 import { driver } from '@/assembly/driver'
 import { activeBackend, activeUuid } from '@/store/setup'
 import type { NodeRank } from '@/types'
@@ -6,9 +7,13 @@ import { ref, watch } from 'vue'
 export const smartWeightsMap = ref<Record<string, Record<string, NodeRank>>>({})
 export const smartOrderMap = ref<Record<string, Record<string, number>>>({})
 let smartWeightsRequestId = 0
+export const smartWeightsStatus = ref<'idle' | 'ready' | 'empty' | 'unsupported' | 'unavailable'>(
+  'idle',
+)
 
 export const clearSmartWeights = () => {
   smartWeightsRequestId++
+  smartWeightsStatus.value = 'idle'
   smartWeightsMap.value = {}
   smartOrderMap.value = {}
 }
@@ -144,18 +149,25 @@ export const initSmartWeights = async () => {
   if (!backend) return
   const requestId = ++smartWeightsRequestId
   let smartWeights: Record<string, NodeRank[]> | null = null
+  let status: typeof smartWeightsStatus.value = 'empty'
 
   try {
     smartWeights = await driver().proxies.fetchSmartWeights()
-  } catch {
-    smartWeights = null
+  } catch (error) {
+    status = error instanceof SmartWeightsUnsupportedError ? 'unsupported' : 'unavailable'
   }
 
   if (requestId !== smartWeightsRequestId || activeBackend.value !== backend) return
 
   clearSmartWeights()
 
-  if (!smartWeights) return
+  if (!smartWeights) {
+    smartWeightsStatus.value = status
+    return
+  }
+  smartWeightsStatus.value = Object.values(smartWeights).some((weights) => weights?.length)
+    ? 'ready'
+    : 'empty'
 
   for (const [group, weights] of Object.entries(smartWeights)) {
     if (!weights?.length) continue

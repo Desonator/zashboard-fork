@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import './assembly/session'
 import './store/conn-history'
+import { isAsclashManaged } from '@/assembly/backend'
 import { computed, onMounted, ref, type Ref, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import BackendConnectionError from './components/common/BackendConnectionError.vue'
@@ -13,7 +14,7 @@ import { useThemeColor } from './composables/use-theme-color'
 import { showDaeConfigModal } from '@/helper/backend-actions'
 import ConfirmDialogHost from './components/common/ConfirmDialogHost.vue'
 import { useKeyboard } from './composables/use-keyboard'
-import { EMOJIS, FONTS } from './constant'
+import { EMOJIS, FONTS, ROUTE_NAME } from './constant'
 import {
   autoImportSettings,
   autoSyncSettings,
@@ -22,9 +23,10 @@ import {
 } from './helper/auto-import-settings'
 import { backgroundImage } from './helper/indexeddb'
 import { initNotification } from './helper/notification'
-import { getBackendFromUrl } from './helper/utils'
+import { getBackendFromUrl, scrubManagedLaunchSecret } from './helper/utils'
+import router from './router'
 import { emoji, font, theme } from './store/settings'
-import { backendList, setActiveBackend } from './store/setup'
+import { backendList, setActiveBackend, setPendingManagedBackend } from './store/setup'
 import type { Backend } from './types'
 
 const app = ref<HTMLElement>()
@@ -70,8 +72,9 @@ watch(
   },
 )
 
-const isSameBackend = (b1: Omit<Backend, 'uuid' | 'type'>, b2: Omit<Backend, 'uuid' | 'type'>) => {
+const isSameBackend = (b1: Omit<Backend, 'uuid'>, b2: Omit<Backend, 'uuid'>) => {
   return (
+    b1.type === b2.type &&
     b1.host === b2.host &&
     b1.port === b2.port &&
     b1.password === b2.password &&
@@ -84,6 +87,28 @@ const isSameBackend = (b1: Omit<Backend, 'uuid' | 'type'>, b2: Omit<Backend, 'uu
 
 const autoSwitchToURLBackendIfExists = () => {
   const backend = getBackendFromUrl()
+
+  if (backend?.managedBy === 'asclash') {
+    scrubManagedLaunchSecret()
+    const saved = backendList.value.find(
+      (candidate) =>
+        candidate.type === 'clash' &&
+        candidate.host === backend.host &&
+        candidate.port === backend.port &&
+        candidate.protocol === backend.protocol &&
+        candidate.secondaryPath === backend.secondaryPath &&
+        (!backend.password || candidate.password === backend.password),
+    )
+    if (saved) {
+      saved.managedBy = 'asclash'
+      setActiveBackend(saved.uuid)
+      void router.replace({ name: ROUTE_NAME.proxies })
+    } else {
+      setPendingManagedBackend(backend)
+      void router.replace({ name: ROUTE_NAME.setup })
+    }
+    return
+  }
 
   if (backend) {
     for (const b of backendList.value) {
@@ -102,7 +127,7 @@ onMounted(async () => {
     await importSettingsFromUrl()
   }
 
-  if (autoSyncSettings.value) {
+  if (autoSyncSettings.value && !isAsclashManaged.value) {
     try {
       await syncSettingsFromCore()
     } catch (e) {

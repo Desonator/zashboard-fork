@@ -87,14 +87,15 @@ export default defineComponent({
           }))}
         />
       )
-      const upgradeAllIcon = rulesTabShow.value === RULE_TAB_TYPE.PROVIDER && (
-        <button
-          class="btn btn-circle btn-sm"
-          onClick={handlerClickUpgradeAllProviders}
-        >
-          <ArrowPathIcon class={['h-4 w-4', isUpgrading.value && 'animate-spin']} />
-        </button>
-      )
+      const upgradeAllIcon = rulesTabShow.value === RULE_TAB_TYPE.PROVIDER &&
+        can('ruleProviderUpdate') && (
+          <button
+            class="btn btn-circle btn-sm"
+            onClick={handlerClickUpgradeAllProviders}
+          >
+            <ArrowPathIcon class={['h-4 w-4', isUpgrading.value && 'animate-spin']} />
+          </button>
+        )
 
       const isTrace = rulesTabShow.value === RULE_TAB_TYPE.TRACE
       const searchInput = !isTrace && (

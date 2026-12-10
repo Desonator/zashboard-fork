@@ -34,6 +34,18 @@ export const setActiveBackend = (uuid: string) => {
   activeUuid.value = uuid
 }
 
+let pendingManagedBackend: Omit<Backend, 'uuid'> | null = null
+
+export const setPendingManagedBackend = (backend: Omit<Backend, 'uuid'>) => {
+  pendingManagedBackend = backend
+}
+
+export const takePendingManagedBackend = () => {
+  const backend = pendingManagedBackend
+  pendingManagedBackend = null
+  return backend
+}
+
 export type BackendManagerView =
   { mode: 'list' } | { mode: 'create' } | { mode: 'edit'; uuid: string }
 

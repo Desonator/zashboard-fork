@@ -27,17 +27,27 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check ASClash runtime policy
+        run: node test/asclash-policy.mjs
+
       - name: Build dashboard
         run: pnpm run build
 
       - name: Package build
         run: zip -qr dist.zip dist
 
+      - name: Build dashboard without bundled fonts
+        run: |
+          FONT=none pnpm run build
+          zip -qr dist-no-fonts.zip dist
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: zashboard-dist
-          path: dist.zip
+          path: |
+            dist.zip
+            dist-no-fonts.zip
           if-no-files-found: error
 
   release:
@@ -55,5 +65,7 @@ jobs:
       - name: Publish release asset
         uses: softprops/action-gh-release@v3
         with:
-          files: release-assets/dist.zip
+          files: |
+            release-assets/dist.zip
+            release-assets/dist-no-fonts.zip
           generate_release_notes: true

@@ -67,7 +67,12 @@ import { describeProbeFailure } from '@/helper/connectivity'
 import { showNotification } from '@/helper/notification'
 import { getBackendFromUrl, getBackendProbeUrl, getOriginBackend } from '@/helper/utils'
 import router from '@/router'
-import { addBackend, backendList, openBackendManager } from '@/store/setup'
+import {
+  addBackend,
+  backendList,
+  openBackendManager,
+  takePendingManagedBackend,
+} from '@/store/setup'
 import type { Backend, BackendType } from '@/types'
 import { computed, ref, watch } from 'vue'
 
@@ -83,9 +88,11 @@ const defaultForm: SetupForm = {
   label: '',
 }
 
-const urlBackend = getBackendFromUrl()
+const urlBackend = takePendingManagedBackend() ?? getBackendFromUrl()
 const originBackend = !urlBackend && backendList.value.length === 0 ? getOriginBackend() : null
-const form = ref<SetupForm>({ ...(originBackend ?? defaultForm) })
+const form = ref<SetupForm>({
+  ...(urlBackend?.managedBy === 'asclash' ? urlBackend : (originBackend ?? defaultForm)),
+})
 
 const reachability = useBackendReachability(form)
 
@@ -97,6 +104,8 @@ let detectController: AbortController | null = null
 const login = async (backend: SetupForm) => {
   addBackend(backend)
   await router.push({ name: ROUTE_NAME.proxies })
+
+  if (backend.managedBy === 'asclash') return
 
   try {
     await syncSettingsFromCore()

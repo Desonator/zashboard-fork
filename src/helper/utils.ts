@@ -151,6 +151,9 @@ const getBackendFromQuery = (
   port,
   password: query.get('secret') || '',
   label: query.get('label') || '',
+  ...(query.get('managedBy') === 'asclash' && query.get('type') !== 'dae'
+    ? { managedBy: 'asclash' as const }
+    : {}),
   disableUpgradeCore:
     query.get('disableUpgradeCore') === '1' || query.get('disableUpgradeCore') === 'core',
   disableTunMode: query.get('disableTunMode') === '1' || query.get('disableTunMode') === 'tun',
@@ -159,9 +162,22 @@ const getBackendFromQuery = (
 export const getBackendFromUrl = () => {
   const query = getUrlQuery()
 
-  if (!query.has('hostname')) return null
+  if (!query.has('hostname')) {
+    return query.get('managedBy') === 'asclash' ? getOriginBackend() : null
+  }
 
   return getBackendFromQuery(query, query.get('hostname') as string, query.get('port') as string)
+}
+
+export const scrubManagedLaunchSecret = () => {
+  const url = new URL(window.location.href)
+  const [route, rawQuery = ''] = url.hash.split(/\?(.*)/s, 2)
+  const hashQuery = new URLSearchParams(rawQuery)
+  if (!url.searchParams.has('secret') && !hashQuery.has('secret')) return
+  url.searchParams.delete('secret')
+  hashQuery.delete('secret')
+  url.hash = hashQuery.size ? route + '?' + hashQuery.toString() : route
+  history.replaceState(history.state, '', url.href)
 }
 
 export const getOriginBackend = () => {
