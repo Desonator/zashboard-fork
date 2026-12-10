@@ -1,6 +1,47 @@
 <template>
+  <section
+    v-if="focusedRuleProviderName"
+    class="flex flex-col gap-2 p-3"
+    :style="tracePadding"
+    data-testid="focused-rule-provider"
+    aria-labelledby="focused-rule-provider-title"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2
+        id="focused-rule-provider-title"
+        class="text-sm font-semibold"
+      >
+        {{ $t('connectionRuleProviderTitle') }}
+      </h2>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        data-testid="show-all-rule-providers"
+        @click="showRuleProviders"
+      >
+        {{ $t('connectionRuleProviderShowAll') }}
+      </button>
+    </div>
+    <ProviderTransportNotice feature="ruleProviders" />
+    <div
+      v-if="focusedRuleProvider"
+      class="base-container"
+    >
+      <RuleProvider
+        :ruleProvider="focusedRuleProvider"
+        summary
+      />
+    </div>
+    <p
+      v-else
+      class="text-base-content/65 text-sm"
+      role="status"
+    >
+      {{ $t('connectionRuleProviderUnavailable') }}
+    </p>
+  </section>
   <div
-    v-if="isTrace"
+    v-else-if="isTrace"
     class="relative size-full overflow-x-hidden"
   >
     <RulesCtrl />
@@ -89,7 +130,13 @@
 </template>
 
 <script setup lang="ts">
-import { renderRules, renderRulesProvider, rulesTabShow } from '@/store/rules'
+import {
+  findRuleProvider,
+  focusedRuleProviderName,
+  renderRules,
+  renderRulesProvider,
+  rulesTabShow,
+} from '@/store/rules'
 import VirtualScroller from '@/components/common/VirtualScroller.vue'
 import ProviderTransportNotice from '@/components/common/ProviderTransportNotice.vue'
 import RulesCtrl from '@/components/controls/RulesCtrl'
@@ -100,12 +147,21 @@ import RulesTable from '@/components/rules/RulesTable.vue'
 import { usePaddingForViews } from '@/composables/use-padding-for-views'
 import { LIST_DISPLAY_STYLE, RULE_TAB_TYPE } from '@/constant'
 import { can } from '@/assembly/backend'
-import { fetchRules, rules } from '@/assembly/rules'
+import { fetchRules, ruleProviderList, rules } from '@/assembly/rules'
 import { ruleDisplayStyle } from '@/store/settings'
 import type { Rule } from '@/types'
 import { computed, provide, ref } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 
-fetchRules()
+void fetchRules().catch(() => {})
+const focusedRuleProvider = computed(() => findRuleProvider(focusedRuleProviderName.value))
+const showRuleProviders = () => {
+  rulesTabShow.value = ruleProviderList.value.length ? RULE_TAB_TYPE.PROVIDER : RULE_TAB_TYPE.RULES
+  focusedRuleProviderName.value = ''
+}
+onBeforeRouteLeave(() => {
+  focusedRuleProviderName.value = ''
+})
 
 const expandedRule = ref<string | null>(null)
 provide('expandedRule', expandedRule)

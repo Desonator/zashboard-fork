@@ -1,10 +1,11 @@
 import { activeBackend } from '@/store/setup'
-import type { Rule, RuleProvider } from '@/types'
-import { ref } from 'vue'
+import type { Backend, Rule, RuleProvider } from '@/types'
+import { ref, shallowRef } from 'vue'
 import { driver } from './driver'
 
 export const rules = ref<Rule[]>([])
 export const ruleProviderList = ref<RuleProvider[]>([])
+export const ruleSnapshotBackend = shallowRef<Backend>()
 
 let requestId = 0
 
@@ -16,6 +17,7 @@ export const fetchRules = async () => {
 
   rules.value = payload.rules
   ruleProviderList.value = payload.providers
+  ruleSnapshotBackend.value = backend
 }
 
 export const toggleRuleDisabled = (rule: Rule, disabled: boolean) =>

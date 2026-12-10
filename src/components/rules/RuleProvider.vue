@@ -1,11 +1,15 @@
 <template>
   <div class="hover:bg-base-200/40 px-4 py-2.5 sm:flex sm:items-center sm:gap-4">
     <div class="flex min-w-0 items-center gap-2 sm:flex-1">
-      <span class="text-base-content/50 shrink-0 text-xs tabular-nums">{{ index }}</span>
-      <span class="min-w-0 truncate text-sm">
+      <span
+        v-if="index !== undefined"
+        class="text-base-content/50 shrink-0 text-xs tabular-nums"
+        >{{ index }}</span
+      >
+      <span :class="['min-w-0 text-sm', summary ? 'wrap-anywhere' : 'truncate']">
         <HighlightText
           :text="ruleProvider.name"
-          :filter="rulesFilter"
+          :filter="summary ? '' : rulesFilter"
         />
       </span>
       <span class="text-base-content/50 shrink-0 text-xs tabular-nums">
@@ -18,14 +22,14 @@
       <span v-if="ruleProvider.behavior">
         <HighlightText
           :text="ruleProvider.behavior"
-          :filter="rulesFilter"
+          :filter="summary ? '' : rulesFilter"
         />
       </span>
       <span v-if="ruleProvider.behavior && ruleProvider.vehicleType">·</span>
       <span v-if="ruleProvider.vehicleType">
         <HighlightText
           :text="ruleProvider.vehicleType"
-          :filter="rulesFilter"
+          :filter="summary ? '' : rulesFilter"
         />
       </span>
     </div>
@@ -36,7 +40,7 @@
         class="text-xs"
       />
       <button
-        v-if="ruleProvider.vehicleType !== 'Inline' && can('ruleProviderUpdate')"
+        v-if="!summary && ruleProvider.vehicleType !== 'Inline' && can('ruleProviderUpdate')"
         :class="
           twMerge('btn btn-circle btn-ghost btn-xs shrink-0', isUpdating ? 'animate-spin' : '')
         "
@@ -64,7 +68,8 @@ import { ref } from 'vue'
 const isUpdating = ref(false)
 const props = defineProps<{
   ruleProvider: RuleProvider
-  index: number
+  index?: number
+  summary?: boolean
 }>()
 
 const updateRuleProviderClickHandler = async () => {

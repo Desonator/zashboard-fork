@@ -7,8 +7,39 @@ import { serveDirectory } from './lib/static-server.mjs'
 import { createMockServer } from './mock-server.mjs'
 
 const assets = await serveDirectory(DIST_DIR, { mountPath: '/ui/' })
-const mock = await createMockServer({ groups: 2, nodes: 2, connections: 3 })
-const longRulePayload = 'streaming-' + 'longrule'.repeat(16)
+const longRulePayload = 'streaming+[test]-' + 'longrule'.repeat(16)
+const providerTimestamp = new Date(Date.now() - 3 * 60_000).toISOString()
+const ruleProvider = {
+  name: longRulePayload,
+  ruleCount: 37,
+  behavior: 'classical',
+  vehicleType: 'HTTP',
+  updatedAt: providerTimestamp,
+}
+const decoy = { ...ruleProvider, name: longRulePayload.toUpperCase(), ruleCount: 987 }
+const mock = await createMockServer({
+  groups: 2,
+  nodes: 2,
+  connections: 3,
+  beforeRequest(req, res, path) {
+    if (path !== '/providers/rules') return false
+    const alternate = req.headers.authorization === 'Bearer alternate-fixture'
+    res.writeHead(200, {
+      'content-type': 'application/json',
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*',
+    })
+    res.end(
+      JSON.stringify({
+        providers: {
+          [decoy.name]: decoy,
+          ...(alternate ? {} : { [ruleProvider.name]: ruleProvider }),
+        },
+      }),
+    )
+    return true
+  },
+})
 const fixtures = [
   {
     metadata: { destinationIP: '198.18.25.41', sniffHost: 'edge.example', dnsMode: 'fake-ip' },
@@ -72,10 +103,11 @@ try {
       await page.call('Page.addScriptToEvaluateOnNewDocument', {
         source: `localStorage.clear();
           localStorage.setItem('config/connection-display-style', '${managed ? 'card' : 'table'}');
+          localStorage.setItem('config/rule-display-style', '${managed ? 'card' : 'table'}');
           localStorage.setItem('config/language', 'en');
           localStorage.setItem('config/auto-theme', 'false');
           localStorage.setItem('config/default-theme', '${theme}');
-          localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([profile, { ...profile, uuid: 'other-fixture', label: 'Test alternate profile' }]))});
+          localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([profile, { ...profile, uuid: 'other-fixture', label: 'Test alternate profile', password: 'alternate-fixture' }]))});
           localStorage.setItem('setup/active-uuid', 'route-fixture');
           Object.defineProperty(navigator, 'clipboard', {
             configurable: true,
@@ -133,6 +165,12 @@ try {
               /Traffic that bypasses the core is not visible here/,
             )
         }
+        if (i !== 0) {
+          const providerLink = await page.evaluate(
+            `!!document.querySelector('${routeSection} button[data-testid=route-rule-payload]')`,
+          )
+          assert.equal(providerLink, false)
+        }
         assert.equal(
           await page.evaluate(`(() => {
             const box = document.querySelector('${routeSection}')
@@ -157,6 +195,56 @@ try {
         await until(() => read(page, 'route-domain'), 'could not open route details')
       }
       const click = (id) => page.evaluate(`document.querySelector('[data-testid=${id}]').click()`)
+      await open(0)
+      await until(
+        () =>
+          page.evaluate(
+            `!!document.querySelector('${routeSection} button[data-testid=route-rule-payload]')`,
+          ),
+        'matched provider must be clickable',
+      )
+      await click('route-rule-payload')
+      await until(
+        () =>
+          page.evaluate(
+            `!!document.querySelector('[data-testid=focused-rule-provider] .base-container')`,
+          ),
+        'specific provider card did not open',
+      )
+      const detail = await page.evaluate(`(() => {
+        const panel = document.querySelector('[data-testid=focused-rule-provider]')
+        const card = panel.querySelector('.base-container')
+        return {
+          text: card.innerText,
+          date: card.querySelector('time')?.dateTime,
+          readOnly: !card.querySelector('button'),
+          fits: card.scrollWidth <= card.clientWidth + 1,
+          hash: location.hash,
+          cards: panel.querySelectorAll('.base-container').length,
+          oldModal: !!document.querySelector('${routeSection}'),
+        }
+      })()`)
+      assert.ok(detail.text.includes(longRulePayload))
+      assert.match(detail.text, /37 Rules/)
+      assert.doesNotMatch(detail.text, /987 Rules/)
+      assert.match(detail.text, /classical/)
+      assert.equal(detail.date, providerTimestamp)
+      assert.equal(detail.hash, '#/rules')
+      assert.equal(detail.cards, 1)
+      assert.ok(detail.readOnly && detail.fits && !detail.oldModal, JSON.stringify(detail))
+      await click('show-all-rule-providers')
+      await until(
+        () =>
+          page.evaluate(
+            `!document.querySelector('[data-testid=focused-rule-provider]') && document.body.innerText.includes('987')`,
+          ),
+        'provider list not restored',
+      )
+      await page.evaluate('history.back()')
+      await until(
+        () => page.evaluate(`location.hash === '#/connections'`),
+        'back did not return to connections',
+      )
       await open(0)
       await click('route-copy-report')
       const copied = await page.evaluate(`window.__routeReport ??
@@ -213,7 +301,17 @@ try {
         && !!(${row(0)})`),
         'filter was not cleared after switching profiles',
       )
-      console.log(`✓ ${width}px: exact route filters, per-profile clearing and redacted report`)
+      await open(0)
+      assert.equal(
+        await page.evaluate(
+          `document.querySelector('${routeSection} [data-testid=route-rule-payload]')?.tagName`,
+        ),
+        'SPAN',
+        'a similarly named provider or a different profile must not become a link',
+      )
+      console.log(
+        `✓ ${width}px: exact route filters, redacted report and exact provider navigation, isolated by profile`,
+      )
     } finally {
       await page.close()
     }

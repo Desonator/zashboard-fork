@@ -36,6 +36,7 @@
           v-if="clashConnection"
           :connection="clashConnection"
           @filter="connectionDetailModalShow = false"
+          @close="connectionDetailModalShow = false"
         />
         <template
           v-for="section in sections"

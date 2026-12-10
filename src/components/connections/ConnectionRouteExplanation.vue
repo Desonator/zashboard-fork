@@ -34,7 +34,22 @@
       <span data-testid="route-rule">{{ route.rule || t('connectionRouteNotReported') }}</span>
       <template v-if="route.rulePayload">
         <span v-if="route.rule">: </span>
-        <span data-testid="route-rule-payload">{{ route.rulePayload }}</span>
+        <button
+          v-if="ruleProvider"
+          type="button"
+          class="link text-start wrap-anywhere"
+          data-testid="route-rule-payload"
+          :aria-label="t('connectionRouteOpenProvider', { name: ruleProvider.name })"
+          :title="t('connectionRouteOpenProvider', { name: ruleProvider.name })"
+          @click="openRuleProvider"
+        >
+          {{ route.rulePayload }}
+        </button>
+        <span
+          v-else
+          data-testid="route-rule-payload"
+          >{{ route.rulePayload }}</span
+        >
       </template>
     </dd>
 
@@ -119,17 +134,41 @@ import {
   explainClashConnectionRoute,
   type ConnectionRouteCriterion,
 } from '@/helper/clash-connection-route'
+import { ROUTE_NAME } from '@/constant'
 import { showNotification } from '@/helper/notification'
+import { findRuleProvider, focusedRuleProviderName } from '@/store/rules'
 import { setConnectionRouteFilter } from '@/store/connections'
 import type { ClashConnectionRawMessage } from '@/types'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import ConnectionDetailSection from './ConnectionDetailSection.vue'
 
 const props = defineProps<{ connection: ClashConnectionRawMessage }>()
-const emit = defineEmits<{ filter: [] }>()
+const emit = defineEmits<{ filter: []; close: [] }>()
 const { t } = useI18n()
 const route = computed(() => explainClashConnectionRoute(props.connection))
+const router = useRouter()
+const ruleProvider = computed(() =>
+  /^rule-?set$/i.test(route.value.rule) && typeof props.connection.rulePayload === 'string'
+    ? findRuleProvider(props.connection.rulePayload)
+    : undefined,
+)
+const openRuleProvider = async () => {
+  const name = ruleProvider.value?.name
+  if (!name) return
+  focusedRuleProviderName.value = name
+  try {
+    const failure = await router.push({ name: ROUTE_NAME.rules })
+    if (!failure && router.currentRoute.value.name === ROUTE_NAME.rules) {
+      emit('close')
+      return
+    }
+  } catch {
+    // Keep connection details open when navigation fails.
+  }
+  if (focusedRuleProviderName.value === name) focusedRuleProviderName.value = ''
+}
 const filterActionKey = {
   domain: 'connectionRouteFilterDomain',
   rule: 'connectionRouteFilterRule',
