@@ -201,7 +201,11 @@ const en = {
   connectionRouteFilterDomain: 'Same domain',
   connectionRouteFilterRule: 'Same rule',
   connectionRouteFilterOutbound: 'Same outbound',
-  connectionRouteClearFilter: 'Clear route filter',
+  connectionRouteFilterActive: 'Route filter active',
+  connectionRouteFilterKindDomain: 'Domain',
+  connectionRouteFilterKindRule: 'Rule',
+  connectionRouteFilterKindOutbound: 'Outbound',
+  connectionRouteClearFilter: 'Clear filter',
   connectionRouteCopyRedacted: 'Copy redacted route',
   connectionRouteCopyManually: 'Select and copy the redacted route',
   connectionRouteObservedOnly:

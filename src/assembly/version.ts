@@ -36,6 +36,14 @@ const detectCore = (versionString: string): Core => {
   return /\bmihomo\b/i.test(versionString) ? Core.Mihomo : Core.ClashCompatible
 }
 
+const diagnosticCoreNames: Partial<Record<Core, string>> = {
+  [Core.Prizrak]: 'Prizrak',
+  [Core.Mihomo]: 'Mihomo',
+  [Core.Honk]: 'Honk',
+}
+
+export const diagnosticCoreName = computed(() => diagnosticCoreNames[core.value])
+
 export const coreBrand = computed(() => {
   switch (core.value) {
     case Core.Honk:

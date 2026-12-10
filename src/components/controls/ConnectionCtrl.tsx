@@ -374,31 +374,57 @@ export default defineComponent({
       )
 
       const filterLabels = {
-        domain: 'connectionRouteFilterDomain',
-        rule: 'connectionRouteFilterRule',
-        outbound: 'connectionRouteFilterOutbound',
+        domain: 'connectionRouteFilterKindDomain',
+        rule: 'connectionRouteFilterKindRule',
+        outbound: 'connectionRouteFilterKindOutbound',
       } as const
       return (
         <CtrlsBar>
           {content}
           {exact && (
             <div
-              class="flex items-center gap-2 px-2 pb-2"
+              class="border-primary/25 bg-primary/8 mx-2 mb-2 flex min-w-0 flex-wrap items-start gap-2 rounded-lg border px-3 py-2"
               data-testid="connection-route-active-filter"
             >
-              <span
-                class="text-base-content/70 min-w-0 flex-1 truncate text-xs"
+              <FunnelIcon
+                class="text-primary mt-0.5 h-5 w-5 shrink-0"
+                aria-hidden="true"
+              />
+              <div
+                class="min-w-0 flex-1 basis-32"
                 role="status"
               >
-                {t(filterLabels[exact.kind])}: {exact.value}
-                {exact.kind === 'rule' && exact.payload ? ': ' + exact.payload : ''}
-              </span>
+                <div class="text-primary text-sm font-semibold">
+                  {t('connectionRouteFilterActive')}
+                </div>
+                <div class="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span class="badge badge-sm badge-ghost">{t(filterLabels[exact.kind])}</span>
+                  <span
+                    class="min-w-0 text-sm font-medium wrap-anywhere"
+                    data-testid="connection-route-filter-value"
+                  >
+                    {exact.value}
+                  </span>
+                </div>
+                {exact.kind === 'rule' && exact.payload && (
+                  <div
+                    class="text-base-content/75 mt-1 text-sm wrap-anywhere"
+                    data-testid="connection-route-filter-payload"
+                  >
+                    {exact.payload}
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
-                class="btn btn-ghost btn-xs"
+                class="btn btn-ghost btn-sm ml-auto shrink-0"
                 onClick={clearConnectionRouteFilter}
                 data-testid="connection-route-clear-filter"
               >
+                <XMarkIcon
+                  class="h-4 w-4"
+                  aria-hidden="true"
+                />
                 {t('connectionRouteClearFilter')}
               </button>
             </div>

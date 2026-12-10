@@ -8,12 +8,13 @@ import { createMockServer } from './mock-server.mjs'
 
 const assets = await serveDirectory(DIST_DIR, { mountPath: '/ui/' })
 const mock = await createMockServer({ groups: 2, nodes: 2, connections: 3 })
+const longRulePayload = 'streaming-' + 'longrule'.repeat(16)
 const fixtures = [
   {
     metadata: { destinationIP: '198.18.25.41', sniffHost: 'edge.example', dnsMode: 'fake-ip' },
     chains: ['Node A', 'Auto', 'Streaming'],
     rule: 'RuleSet',
-    rulePayload: 'streaming',
+    rulePayload: longRulePayload,
   },
   {
     metadata: { destinationIP: 'fd00::9', remoteDestination: 'fd00::10' },
@@ -113,7 +114,7 @@ try {
           case 0:
             assert.equal(await read(page, 'route-destination'), '198.18.25.41:443')
             assert.equal(await read(page, 'route-rule'), 'RuleSet')
-            assert.equal(await read(page, 'route-rule-payload'), 'streaming')
+            assert.equal(await read(page, 'route-rule-payload'), longRulePayload)
             assert.equal(await read(page, 'route-dns-mode'), 'fake-ip')
             assert.equal(await read(page, 'route-remote'), undefined)
             break
@@ -168,6 +169,26 @@ try {
         () => page.evaluate(`!(${row(1)}) && !!(${row(0)})`),
         'rule filter did not take effect',
       )
+      const activeFilter = await page.evaluate(`(() => {
+        const panel = document.querySelector('[data-testid=connection-route-active-filter]')
+        const value = panel.querySelector('[data-testid=connection-route-filter-value]')
+        const payload = panel.querySelector('[data-testid=connection-route-filter-payload]')
+        const clear = panel.querySelector('[data-testid=connection-route-clear-filter]')
+        return {
+          status: panel.querySelector('[role=status]').innerText,
+          value: value.innerText,
+          payload: payload.innerText,
+          wrap: getComputedStyle(payload).overflowWrap,
+          buttonHeight: clear.getBoundingClientRect().height,
+          fits: panel.scrollWidth <= panel.clientWidth + 1,
+        }
+      })()`)
+      assert.match(activeFilter.status, /Route filter active[\s\S]*Rule/)
+      assert.equal(activeFilter.value, 'RuleSet')
+      assert.equal(activeFilter.payload, longRulePayload)
+      assert.equal(activeFilter.wrap, 'anywhere')
+      assert.ok(activeFilter.buttonHeight >= 28)
+      assert.equal(activeFilter.fits, true)
       await click('connection-route-clear-filter')
       await open(1)
       await click('route-filter-by-outbound')

@@ -31,6 +31,8 @@ try {
     'backend-diagnostics.mjs',
     'data-freshness.mjs',
     'data-freshness-browser.mjs',
+    'measurement-tooltip-browser.mjs',
+    'provider-layout-browser.mjs',
   ]) {
     execFileSync(process.execPath, [join(import.meta.dirname, name)], {
       env: { ...process.env, ZASHBOARD_TEST_DIST_DIR: dist },

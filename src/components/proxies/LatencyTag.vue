@@ -1,14 +1,17 @@
 <template>
   <div
     :class="[
-      'latency-tag bg-base-100 h-5 w-10 rounded-xl text-xs select-none md:hover:shadow-sm',
+      'latency-tag bg-base-100 min-h-5 min-w-10 shrink-0 rounded-xl px-1 text-xs select-none md:hover:shadow-sm',
       color,
     ]"
     :aria-label="evidenceDescription"
-    :title="evidenceDescription"
+    :title="history.length ? undefined : evidenceDescription"
+    :tabindex="history.length ? 0 : undefined"
     data-testid="latency-freshness"
     :data-freshness="evidence.stale ? 'stale' : evidence.outcome"
     @mouseenter="handlerHistoryTip"
+    @focus="handlerHistoryTip"
+    @keydown.esc.stop="hideTip"
   >
     <Transition name="latency-state">
       <span
@@ -51,113 +54,106 @@ import {
 } from '@/assembly/proxies'
 import { useFreshnessClock } from '@/composables/use-freshness-clock'
 import { describeLatencyEvidence, MEASUREMENT_STALE_MINUTES } from '@/helper/data-freshness'
+import {
+  measurementPanel,
+  measurementRow,
+  measurementText,
+  measurementTipOptions,
+} from '@/helper/measurement-tooltip'
 import { BoltIcon } from '@heroicons/vue/24/outline'
 import { CountUp } from 'countup.js'
 import dayjs from 'dayjs'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { showTip } = useTooltip()
+const { showTip, hideTip } = useTooltip()
 const { t } = useI18n()
-const handlerHistoryTip = (e: Event) => {
+const formattedTime = (value?: string) => {
+  if (!value) return t('freshnessMeasurementUnknown')
+  const parsed = dayjs(value)
+  return parsed.isValid() ? parsed.format('YYYY-MM-DD HH:mm:ss') : t('freshnessMeasurementUnknown')
+}
+
+const handlerHistoryTip = (event: Event) => {
+  if (!history.value.length) return
+
   const proxy = proxyMap.value[props.name ?? '']
   const group = props.groupName ? proxyMap.value[props.groupName] : undefined
   const testUrl = group?.testUrl || (props.groupName ? getTestUrl(props.groupName) : '')
-  const pingConfig = group?.pingConfig
-  const pingConfigHistory = testUrl ? proxy?.extra?.[testUrl] : undefined
-  const history = getDisplayedLatencyHistory(props.name ?? '', props.groupName) ?? []
-
-  if (!history.length) return
-
-  const visibleHistory = history.slice(-12)
-  const profileHistory = pingConfigHistory?.history ?? []
-  const profileTimestamp = profileHistory.length
-    ? dayjs(profileHistory[profileHistory.length - 1].time).valueOf()
-    : Number.NaN
-  let statusHistoryIndex = -1
-
-  if (
-    pingConfig &&
-    typeof pingConfigHistory?.alive === 'boolean' &&
-    Number.isFinite(profileTimestamp)
-  ) {
-    let nearestDistance = Infinity
-
-    visibleHistory.forEach((item, index) => {
-      const distance = Math.abs(dayjs(item.time).valueOf() - profileTimestamp)
-
-      if (distance < nearestDistance) {
-        nearestDistance = distance
-        statusHistoryIndex = index
+  const profile = group?.pingConfig && testUrl ? proxy?.extra?.[testUrl] : undefined
+  const reportedStatus = typeof profile?.alive === 'boolean' ? profile.alive : undefined
+  const profileTime = profile?.history?.at(-1)?.time
+  const profileTimestamp = profileTime ? dayjs(profileTime).valueOf() : Number.NaN
+  const samples = history.value.slice(-12)
+  let statusIndex = -1
+  if (reportedStatus !== undefined && Number.isFinite(profileTimestamp)) {
+    for (let index = samples.length - 1; index >= 0; index--) {
+      const time = samples[index].time
+      if (time && dayjs(time).valueOf() === profileTimestamp) {
+        statusIndex = index
+        break
       }
-    })
-
-    if (nearestDistance > 90_000) statusHistoryIndex = -1
+    }
   }
 
-  const historyList = document.createElement('div')
-  const pingColumn = document.createElement('div')
-  const statusColumn = document.createElement('div')
-  const hasStatus = statusHistoryIndex >= 0 && typeof pingConfigHistory?.alive === 'boolean'
+  const createStatus = (ok: boolean) => {
+    const status = measurementRow(
+      measurementText(t('dataTransferLabel'), 'muted'),
+      measurementText(t(ok ? 'dataTransferStatusOk' : 'dataTransferStatusFailed')),
+    )
+    status.lastElementChild?.classList.add(ok ? 'text-low-latency' : 'text-high-latency')
+    status.dataset.measurementTransfer = ''
+    return status
+  }
 
-  historyList.classList.add('grid', 'w-max', 'grid-cols-[max-content_max-content]', 'gap-x-2')
-  pingColumn.classList.add('flex', 'flex-col', 'gap-1')
-  statusColumn.classList.add(
-    'flex',
-    'flex-col',
-    'gap-1',
-    'border-l',
-    'border-base-content/20',
-    'pl-2',
-  )
+  const panel = measurementPanel('latency-history')
+  if (evidence.value.stale) {
+    panel.append(
+      measurementText(
+        t('freshnessMeasurementAgeHint', { minutes: MEASUREMENT_STALE_MINUTES }),
+        'muted',
+      ),
+    )
+  }
 
-  visibleHistory.forEach((item, index) => {
-    const pingRow = document.createElement('div')
-    const time = document.createElement('div')
-    const latency = document.createElement('div')
-
-    time.textContent = dayjs(item.time).format('YYYY-MM-DD HH:mm:ss')
-    time.classList.add('text-base-content/60')
-    latency.textContent =
-      item.delay === NOT_CONNECTED ? t('freshnessCheckFailed') : item.delay + 'ms'
-    latency.className = getColorForLatency(item.delay)
-
-    pingRow.classList.add('flex', 'h-5', 'items-center', 'gap-2', 'whitespace-nowrap')
-    pingRow.append(time, latency)
-    pingColumn.append(pingRow)
-
-    if (hasStatus) {
-      const statusRow = document.createElement('div')
-      statusRow.classList.add('flex', 'h-5', 'items-center', 'whitespace-nowrap')
-
-      if (index === statusHistoryIndex && typeof pingConfigHistory?.alive === 'boolean') {
-        const dataTransferLabel = document.createElement('span')
-        const dataTransferStatus = document.createElement('span')
-
-        dataTransferLabel.classList.add('text-base-content/60')
-        dataTransferLabel.textContent = t('dataTransferLabel')
-        dataTransferStatus.classList.add(
-          pingConfigHistory.alive ? 'text-low-latency' : 'text-high-latency',
-        )
-        dataTransferStatus.textContent = t(
-          pingConfigHistory.alive ? 'dataTransferStatusOk' : 'dataTransferStatusFailed',
-        )
-        statusRow.classList.add('gap-1')
-        statusRow.append(dataTransferLabel, dataTransferStatus)
-      }
-
-      statusColumn.append(statusRow)
+  samples.forEach((item, index) => {
+    const result = measurementText(
+      item.delay === NOT_CONNECTED
+        ? t('freshnessCheckFailed')
+        : Number.isFinite(item.delay) && item.delay > 0
+          ? `${item.delay} ms`
+          : t('noData'),
+    )
+    if (item.delay === NOT_CONNECTED) result.classList.add('text-error')
+    else if (Number.isFinite(item.delay) && item.delay > 0)
+      result.classList.add(getColorForLatency(item.delay))
+    const row = measurementRow(measurementText(formattedTime(item.time), 'time'), result)
+    row.dataset.measurementSample = ''
+    if (index === statusIndex && reportedStatus !== undefined) {
+      const status = createStatus(reportedStatus)
+      status.classList.add('measurement-tooltip-status')
+      row.append(status)
     }
+    panel.append(row)
   })
 
-  historyList.append(pingColumn)
-  if (hasStatus) historyList.append(statusColumn)
+  // Keep the observed status if it falls outside the displayed history, without
+  // attributing it to a different latency sample.
+  if (
+    statusIndex < 0 &&
+    reportedStatus !== undefined &&
+    profileTime &&
+    Number.isFinite(profileTimestamp)
+  ) {
+    panel.append(
+      measurementRow(
+        measurementText(formattedTime(profileTime), 'time'),
+        createStatus(reportedStatus),
+      ),
+    )
+  }
 
-  showTip(e, historyList, {
-    delay: [1000, 0],
-    trigger: 'mouseenter',
-    touch: false,
-  })
+  showTip(event, panel, { ...measurementTipOptions, delay: [750, 100] })
 }
 
 const props = defineProps<{
@@ -167,10 +163,9 @@ const props = defineProps<{
 }>()
 const latencyRef = ref<HTMLElement | null>(null)
 const latency = computed(() => getLatencyByName(props.name ?? '', props.groupName))
+const history = computed(() => getDisplayedLatencyHistory(props.name ?? '', props.groupName) ?? [])
 const now = useFreshnessClock()
-const evidence = computed(() =>
-  describeLatencyEvidence(getDisplayedLatencyHistory(props.name ?? '', props.groupName), now.value),
-)
+const evidence = computed(() => describeLatencyEvidence(history.value, now.value))
 const evidenceDescription = computed(() => {
   const { outcome, stale, timestamp } = evidence.value
   if (outcome === 'missing') return t('freshnessNoMeasurement')
@@ -253,6 +248,8 @@ const state = computed<LatencyState>(() => {
 
 .latency-state {
   grid-area: 1 / 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .latency-state-enter-active,

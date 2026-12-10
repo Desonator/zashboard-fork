@@ -1,17 +1,24 @@
 <template>
   <CollapseCard :name="proxyProvider.name">
     <template v-slot:title>
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex flex-1 items-center gap-2.5">
-          <span class="text-base-content">{{ proxyProvider.name }}</span>
+      <div
+        class="flex min-w-0 items-start justify-between gap-2"
+        data-testid="proxy-provider-header"
+      >
+        <div class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <span
-            class="text-base-content/40 min-w-0 flex-1 truncate text-[11px] tracking-wider uppercase tabular-nums"
+            class="text-base-content min-w-0 wrap-anywhere"
+            data-testid="proxy-provider-name"
+            >{{ proxyProvider.name }}</span
+          >
+          <span
+            class="text-base-content/60 min-w-0 text-[11px] tracking-wider wrap-anywhere uppercase tabular-nums"
             @mouseenter="showProviderHealthTip"
           >
             {{ proxyProvider.vehicleType }} · {{ proxiesCount }}
           </span>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div class="flex shrink-0 items-center gap-1.5">
           <button
             v-if="can('proxyProviderHealthCheck')"
             class="btn btn-circle btn-ghost btn-sm z-30"
@@ -49,9 +56,12 @@
               :style="{ width: `${subscriptionInfo.percentage}%` }"
             />
           </div>
-          <div class="text-base-content/60 flex justify-between text-xs">
-            <span>{{ subscriptionInfo.usageStr }}</span>
-            <span>{{ subscriptionInfo.expireStr }}</span>
+          <div
+            class="text-base-content/60 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs"
+            data-testid="proxy-provider-usage"
+          >
+            <span class="min-w-0 wrap-anywhere">{{ subscriptionInfo.usageStr }}</span>
+            <span class="min-w-0 wrap-anywhere">{{ subscriptionInfo.expireStr }}</span>
           </div>
         </div>
         <ProviderFreshness

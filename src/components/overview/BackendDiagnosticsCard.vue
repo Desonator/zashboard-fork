@@ -60,10 +60,10 @@
 </template>
 
 <script setup lang="ts">
-import { core, Core, isAsclashManaged } from '@/assembly/backend'
+import { isAsclashManaged } from '@/assembly/backend'
 import { smartWeightsStatus } from '@/assembly/proxies/smart'
 import { proxyMap } from '@/assembly/proxies/state'
-import { backendProbe } from '@/assembly/version'
+import { backendProbe, diagnosticCoreName } from '@/assembly/version'
 import { PROXY_TYPE } from '@/constant'
 import { backendDiagnostics } from '@/store/backend-diagnostics'
 import { activeBackend } from '@/store/setup'
@@ -93,18 +93,9 @@ const format = computed(
     }),
 )
 const time = (value: number | null) => (value === null ? '—' : format.value.format(value))
-const coreName = computed(() => {
-  switch (core.value) {
-    case Core.Prizrak:
-      return 'Prizrak'
-    case Core.Mihomo:
-      return 'Mihomo'
-    case Core.Honk:
-      return 'Honk'
-    case Core.ClashCompatible:
-      return t('diagClashCompatible')
-    default:
-      return '—'
-  }
-})
+const coreName = computed(
+  () =>
+    diagnosticCoreName.value ??
+    (backendDiagnostics.value.coreVersion ? t('diagClashCompatible') : '—'),
+)
 </script>

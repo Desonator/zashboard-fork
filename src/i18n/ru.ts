@@ -203,7 +203,11 @@ const ru: LANG_MESSAGE = {
   connectionRouteFilterDomain: 'Тот же домен',
   connectionRouteFilterRule: 'То же правило',
   connectionRouteFilterOutbound: 'Тот же выход',
-  connectionRouteClearFilter: 'Сбросить фильтр маршрута',
+  connectionRouteFilterActive: 'Фильтр маршрута активен',
+  connectionRouteFilterKindDomain: 'Домен',
+  connectionRouteFilterKindRule: 'Правило',
+  connectionRouteFilterKindOutbound: 'Выход',
+  connectionRouteClearFilter: 'Сбросить',
   connectionRouteCopyRedacted: 'Копировать без личных данных',
   connectionRouteCopyManually: 'Выделите и скопируйте обезличенный маршрут',
   connectionRouteObservedOnly:

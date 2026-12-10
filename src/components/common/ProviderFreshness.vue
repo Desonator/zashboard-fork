@@ -5,7 +5,7 @@
     :data-freshness="
       evidence.timestamp === undefined ? 'unknown' : evidence.stale ? 'stale' : 'recent'
     "
-    class="text-base-content/60"
+    class="text-base-content/60 min-w-0 wrap-anywhere"
     :title="tooltip"
   >
     <template v-if="evidence.timestamp !== undefined">

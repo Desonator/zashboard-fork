@@ -12,7 +12,9 @@
         · {{ ruleProvider.ruleCount }} {{ $t('rules') }}
       </span>
     </div>
-    <div class="text-base-content/50 mt-1.5 flex items-center gap-1.5 text-xs sm:mt-0">
+    <div
+      class="text-base-content/50 mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 text-xs wrap-anywhere sm:mt-0"
+    >
       <span v-if="ruleProvider.behavior">
         <HighlightText
           :text="ruleProvider.behavior"
@@ -27,7 +29,7 @@
         />
       </span>
     </div>
-    <div class="mt-1 flex items-center justify-between sm:mt-0 sm:shrink-0">
+    <div class="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:mt-0">
       <ProviderFreshness
         :updated-at="ruleProvider.updatedAt"
         :vehicle-type="ruleProvider.vehicleType"
@@ -36,7 +38,7 @@
       <button
         v-if="ruleProvider.vehicleType !== 'Inline' && can('ruleProviderUpdate')"
         :class="
-          twMerge('btn btn-circle btn-ghost btn-xs sm:ml-1.5', isUpdating ? 'animate-spin' : '')
+          twMerge('btn btn-circle btn-ghost btn-xs shrink-0', isUpdating ? 'animate-spin' : '')
         "
         @click="updateRuleProviderClickHandler"
       >

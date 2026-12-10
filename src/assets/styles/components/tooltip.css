@@ -49,3 +49,50 @@
 .tippy-box[data-theme^='transparent'][data-placement^='left'] {
   @apply -mr-2;
 }
+
+/* These panels are created by Tippy outside the originating Vue component. */
+.tippy-box[data-theme~='measurement'] {
+  font-size: 0.875em;
+  max-width: min(22rem, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+}
+
+.tippy-box[data-theme~='measurement'] .tippy-content {
+  line-height: 1.4;
+}
+
+.measurement-tooltip {
+  display: grid;
+  min-inline-size: 0;
+  max-block-size: min(55dvh, 26rem);
+  gap: 0.3em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.measurement-tooltip-row {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15em 0.6em;
+}
+
+.measurement-tooltip-row > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.measurement-tooltip-status {
+  flex: 1 0 100%;
+}
+
+.measurement-tooltip-muted,
+.measurement-tooltip-time {
+  @apply text-base-content/65;
+}
+
+.measurement-tooltip-time {
+  font-variant-numeric: tabular-nums;
+}

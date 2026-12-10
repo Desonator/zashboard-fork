@@ -55,6 +55,12 @@
 <script setup lang="ts">
 import { NOT_CONNECTED, PROXY_PREVIEW_TYPE } from '@/constant'
 import { getColorForLatency } from '@/helper'
+import {
+  measurementPanel,
+  measurementRow,
+  measurementText,
+  measurementTipOptions,
+} from '@/helper/measurement-tooltip'
 import { useTooltip } from '@/composables/use-tooltip'
 import { latencyMapOf } from '@/assembly/proxies'
 import { lowLatency, mediumLatency, proxyPreviewType } from '@/store/settings'
@@ -76,22 +82,16 @@ const widthEnough = computed(() => {
 })
 
 const makeTippy = (e: Event, node: { name: string; latency: number }) => {
-  const tag = document.createElement('div')
-  const name = document.createElement('div')
-
-  name.textContent = node.name
-  tag.append(name)
+  const panel = measurementPanel('proxy-preview')
+  panel.append(measurementRow(measurementText(node.name)))
 
   if (node.latency !== NOT_CONNECTED) {
-    const latency = document.createElement('div')
-
-    latency.textContent = `${node.latency}ms`
+    const latency = measurementText(`${node.latency} ms`)
     latency.classList.add(getColorForLatency(node.latency))
-    tag.append(latency)
+    panel.append(measurementRow(latency))
   }
 
-  tag.classList.add('flex', 'items-center', 'gap-2')
-  showTip(e, tag)
+  showTip(e, panel, measurementTipOptions)
 }
 
 const getPreviewWidth = (count: number) => {

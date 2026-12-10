@@ -23,7 +23,11 @@
         v-if="smartWeight"
         class="shrink-0 rounded px-1 text-[10px] leading-4"
         :class="smartWeightAccent"
+        tabindex="0"
+        data-testid="smart-weight-history"
         @mouseenter="showWeightHistory"
+        @focus="showWeightHistory"
+        @keydown.esc.stop="hideTip"
         >{{ formatSmartWeight(smartWeight.Weight) }}</span
       >
     </div>
@@ -59,6 +63,12 @@ import { useTooltip } from '@/composables/use-tooltip'
 import { PROXY_CARD_SIZE, PROXY_SORT_TYPE } from '@/constant'
 import { checkTruncation } from '@/helper/tooltip'
 import {
+  measurementPanel,
+  measurementRow,
+  measurementText,
+  measurementTipOptions,
+} from '@/helper/measurement-tooltip'
+import {
   highlightProxyNode,
   highlightedProxyNode,
   scrollNodeIntoViewKey,
@@ -72,8 +82,8 @@ import dayjs from 'dayjs'
 import LatencyTag from './LatencyTag.vue'
 import ProxyIcon from './ProxyIcon.vue'
 
-const { t } = useI18n()
-const { showTip } = useTooltip()
+const { t, te } = useI18n()
+const { showTip, hideTip } = useTooltip()
 const props = defineProps<{
   name: string
   active?: boolean
@@ -96,9 +106,9 @@ const titleSizeClass = computed(() => (isMediumCard.value ? 'text-[13px]' : 'tex
 const typeDescriptionSizeClass = computed(() => (isMediumCard.value ? 'text-[11px]' : 'text-xs'))
 const latencyTagSizeClass = computed(() =>
   isSmallCard.value
-    ? 'h-4! w-8! rounded-md!'
+    ? 'min-h-4! min-w-8! rounded-md!'
     : isMediumCard.value
-      ? 'h-[18px]! w-9! rounded-lg!'
+      ? 'min-h-[18px]! min-w-9! rounded-lg!'
       : '',
 )
 const typeDescription = computed(() => {
@@ -127,47 +137,27 @@ const smartWeightAccentFor = (rank: string) => {
 const smartWeightAccent = computed(() => smartWeightAccentFor(smartWeight.value?.Rank ?? ''))
 const formatSmartWeight = (weight: number) =>
   Number.isInteger(weight) ? weight.toString() : weight.toFixed(1)
-const showWeightHistory = (event: MouseEvent) => {
+const showWeightHistory = (event: Event) => {
   const history = getSmartWeightHistory(props.groupName ?? '', props.name)
+  const panel = measurementPanel('smart-weight-history')
 
-  const content = document.createElement('div')
-  content.classList.add(
-    'grid',
-    'w-max',
-    'grid-cols-[max-content_max-content_max-content]',
-    'items-center',
-    'gap-x-2',
-    'gap-y-1',
-  )
-
-  if (!history.length) {
-    const empty = document.createElement('div')
-    empty.classList.add('col-span-3', 'text-base-content/60')
-    empty.textContent = t('smartWeightHistoryEmpty')
-    content.append(empty)
-  }
+  if (!history.length) panel.append(measurementText(t('smartWeightHistoryEmpty'), 'muted'))
 
   for (const entry of history) {
-    const time = document.createElement('span')
-    const weight = document.createElement('span')
-    const rank = document.createElement('span')
-
-    time.textContent = dayjs(entry.time).format('YYYY-MM-DD HH:mm:ss')
-    time.classList.add('whitespace-nowrap', 'text-base-content/60')
-    weight.classList.add('shrink-0', 'rounded', 'px-1', 'text-[10px]', 'leading-4', 'tabular-nums')
+    const time = dayjs(entry.time)
+    const weight = measurementText(formatSmartWeight(entry.weight))
+    weight.classList.add('rounded', 'px-1', 'text-[10px]', 'tabular-nums')
     weight.classList.add(...smartWeightAccentFor(entry.rank).split(' '))
-    weight.textContent = formatSmartWeight(entry.weight)
-    rank.classList.add('whitespace-nowrap')
-    rank.classList.add('text-base-content/60')
-    rank.textContent = t(entry.rank)
-    content.append(time, weight, rank)
+    const row = measurementRow(
+      measurementText(time.isValid() ? time.format('YYYY-MM-DD HH:mm:ss') : t('noData'), 'time'),
+      weight,
+      measurementText(te(entry.rank) ? t(entry.rank) : entry.rank, 'muted'),
+    )
+    row.dataset.measurementSample = ''
+    panel.append(row)
   }
 
-  showTip(event, content, {
-    delay: [500, 0],
-    trigger: 'mouseenter',
-    touch: false,
-  })
+  showTip(event, panel, { ...measurementTipOptions, delay: [500, 100] })
 }
 
 const scrollNodeIntoView = inject(scrollNodeIntoViewKey, null)

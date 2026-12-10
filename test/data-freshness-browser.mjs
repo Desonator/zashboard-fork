@@ -26,7 +26,7 @@ try {
     assert.notEqual(await waitFor(() => page.evaluate(`Boolean(${badge(state)})`)), null, state)
   }
   assert.match(await page.evaluate(`${badge('stale')}.innerText`), /~51/)
-  assert.match(await page.evaluate(`${badge('failed')}.title`), /failed/i)
+  assert.match(await page.evaluate(`${badge('failed')}.getAttribute('aria-label')`), /failed/i)
 
   assert.equal(
     await page.evaluate(`(() => {

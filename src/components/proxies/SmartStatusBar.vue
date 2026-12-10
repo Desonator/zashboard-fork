@@ -26,6 +26,7 @@
           v-for="node in smartNodes"
           :key="`${node.groupName}:${node.name}`"
           class="border-base-content/15 flex w-max shrink-0 items-center gap-1.5 border-l px-2 py-1 text-xs"
+          data-testid="smart-node-details"
           @pointerenter="showNodeDetails($event, node)"
         >
           <span class="text-base-content/80 shrink-0">{{ shortenName(node.name) }}</span>
@@ -67,12 +68,18 @@
 import { getLatencyByName, proxyMap, smartWeightsMap, smartWeightsStatus } from '@/assembly/proxies'
 import { useTooltip } from '@/composables/use-tooltip'
 import { getColorForLatency } from '@/helper'
+import {
+  measurementPanel,
+  measurementRow,
+  measurementText,
+  measurementTipOptions,
+} from '@/helper/measurement-tooltip'
 import type { NodeRank } from '@/types'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const smartStatusMessage = computed(() => {
   switch (smartWeightsStatus.value) {
     case 'empty':
@@ -183,25 +190,19 @@ const formatWeight = (weight: number) =>
 const showNodeDetails = (event: PointerEvent, node: SmartStatusNode) => {
   if (event.pointerType !== 'mouse' || isDragging.value) return
 
-  const content = document.createElement('div')
-  content.classList.add('flex', 'flex-col', 'gap-1')
+  const panel = measurementPanel('smart-node-details')
+  const rank = te(node.rank) ? t(node.rank) : node.rank
 
   for (const line of [
     node.groupName,
     node.name,
-    `${t(node.rank)} · ${formatWeight(node.weight)}`,
+    `${rank} · ${formatWeight(node.weight)}`,
     node.latency > 0 ? `${node.latency} ms` : t('noData'),
   ]) {
-    const row = document.createElement('div')
-    row.textContent = line
-    content.append(row)
+    panel.append(measurementRow(measurementText(line)))
   }
 
-  showTip(event, content, {
-    delay: [500, 0],
-    trigger: 'mouseenter',
-    touch: false,
-  })
+  showTip(event, panel, { ...measurementTipOptions, delay: [500, 100] })
 }
 
 const weightAccent = (rank: string) => {
