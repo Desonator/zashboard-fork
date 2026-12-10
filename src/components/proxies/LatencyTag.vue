@@ -97,11 +97,11 @@ const handlerHistoryTip = (event: Event) => {
   }
 
   const createStatus = (ok: boolean) => {
-    const status = measurementRow(
-      measurementText(t('dataTransferLabel'), 'muted'),
-      measurementText(t(ok ? 'dataTransferStatusOk' : 'dataTransferStatusFailed')),
-    )
-    status.lastElementChild?.classList.add(ok ? 'text-low-latency' : 'text-high-latency')
+    const status = document.createElement('span')
+    const label = measurementText(t('dataTransferLabel'), 'muted')
+    const result = measurementText(t(ok ? 'dataTransferStatusOk' : 'dataTransferStatusFailed'))
+    result.classList.add(ok ? 'text-low-latency' : 'text-high-latency')
+    status.append(label, ' ', result)
     status.dataset.measurementTransfer = ''
     return status
   }

@@ -62,9 +62,9 @@ const getTooltip = (kind) => `document.querySelector('[data-measurement-panel="$
 const panelText = (page, kind) => page.evaluate(`${getTooltip(kind)}?.innerText`)
 
 try {
-  for (const [width, theme] of [
-    [320, 'dark-neutral'],
-    [1024, 'light'],
+  for (const [width, theme, locale] of [
+    [320, 'dark-neutral', 'ru-RU'],
+    [1024, 'light', 'en'],
   ]) {
     const page = await browser.newPage({ width, height: 720, mobile: width === 320 })
     try {
@@ -82,7 +82,7 @@ try {
       await page.call('Page.addScriptToEvaluateOnNewDocument', {
         source: `
           localStorage.clear();
-          localStorage.setItem('config/language', 'ru-RU');
+          localStorage.setItem('config/language', '${locale}');
           localStorage.setItem('config/auto-theme', 'false');
           localStorage.setItem('config/default-theme', '${theme}');
           localStorage.setItem('config/show-smart-status-bar', 'true');
@@ -157,13 +157,26 @@ try {
         'Twelve samples must stay scrollable at this font size',
       )
       const historyText = await panelText(page, 'latency-history')
-      assert.match(historyText, /Текущая доступность неизвестна/)
-      assert.match(historyText, /Последняя проверка не прошла/)
-      const transferred = await page.evaluate(
-        `${getTooltip('latency-history')}.querySelector('[data-measurement-transfer]').closest('[data-measurement-sample]').innerText`,
+      const russian = locale === 'ru-RU'
+      assert.match(
+        historyText,
+        russian ? /Текущая доступность неизвестна/ : /not a current reachability check/i,
       )
-      assert.match(transferred, /12351 ms/)
-      assert.match(transferred, /FAIL/)
+      assert.match(historyText, russian ? /Последняя проверка не прошла/ : /Last check failed/)
+      const transfer = await page.evaluate(`(() => {
+        const status = ${getTooltip('latency-history')}.querySelector('[data-measurement-transfer]')
+        return {
+          sample: status.closest('[data-measurement-sample]')?.innerText,
+          text: status.innerText,
+          indent: parseFloat(getComputedStyle(status).paddingInlineStart),
+        }
+      })()`)
+      assert.match(transfer.sample, /12351 ms/)
+      assert.equal(
+        transfer.text.replace(/\s+/g, ' ').trim(),
+        russian ? 'Передача данных: не удалась' : 'Data transfer: failed',
+      )
+      assert.ok(transfer.indent > 0)
       assert.equal(await page.evaluate(`document.querySelector('${historyBadge}').title`), '')
       assert.ok(
         await page.evaluate(`(() => {
