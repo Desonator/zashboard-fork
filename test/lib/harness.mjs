@@ -3,7 +3,7 @@
  * bench 与 verify 都从这里起步,免得各写一份启动流程。
  */
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { createMockServer } from '../mock-server.mjs'
 import { connectBrowser, waitFor } from './cdp.mjs'
 import { launchChrome } from './chrome.mjs'
@@ -12,7 +12,7 @@ import { serveDirectory } from './static-server.mjs'
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..')
 
-export const DIST_DIR = join(REPO_ROOT, 'dist')
+export const DIST_DIR = resolve(process.env.ZASHBOARD_TEST_DIST_DIR ?? join(REPO_ROOT, 'dist'))
 
 export const startHarness = async ({
   groups = 150,

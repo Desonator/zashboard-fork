@@ -154,7 +154,7 @@ export interface LogsDriver {
 
 export interface ConnectionsDriver {
   accessor: ConnectionAccessor
-  subscribe(): Stream<ConnectionsPayload>
+  subscribe(onDisconnect?: () => void): Stream<ConnectionsPayload>
   disconnect(id: string): Promise<void>
   disconnectAll(filter?: ConnectionsFilter): Promise<void>
   block(id: string): Promise<void>

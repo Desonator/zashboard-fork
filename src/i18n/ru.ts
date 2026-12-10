@@ -184,6 +184,16 @@ const ru: LANG_MESSAGE = {
   logSettings: 'Настройки журнала',
   ruleSettings: 'Настройки правил',
   connectionDetails: 'Детали подключения',
+  connectionRouteTitle: 'Как ядро обработало соединение',
+  connectionRouteTarget: 'Назначение',
+  connectionRouteSniffed: 'Домен из трафика',
+  connectionRouteRule: 'Сработавшее правило',
+  connectionRouteReportedChain: 'Цепочка прокси',
+  connectionRouteDnsMode: 'Режим DNS',
+  connectionRouteRemote: 'Удалённое назначение',
+  connectionRouteNotReported: 'Ядро не сообщило',
+  connectionRouteObservedOnly:
+    'Трафик в обход ядра здесь не виден. Режим DNS сам по себе не определяет маршрут.',
   customTheme: 'Пользовательская тема',
   customCSS: 'Пользовательский CSS',
   customCSSTip:
@@ -213,6 +223,10 @@ const ru: LANG_MESSAGE = {
   backendConnecting: 'Подключение...',
   backendReachable: 'Подключено',
   backendUnreachable: 'Ошибка подключения',
+  backendCredentialsRejected: 'Ключ контроллера не принят',
+  backendStaleRetrying: 'Данные устарели. Панель переподключится автоматически…',
+  backendStaleNeedsCredentials:
+    'Данные устарели. Обновите ключ контроллера, чтобы подключиться снова.',
   switchToAnotherBackend: 'Переключиться на другой бэкенд',
   autoSwitchBackend: 'Переключиться на первый доступный бэкенд',
   noReachableBackend: 'Ни один из других бэкендов недоступен.',

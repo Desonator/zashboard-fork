@@ -34,11 +34,11 @@ export const blockConnectionById = (id: string) => driver().connections.block(id
 
 let cancel: (() => void) | undefined
 
-export const initConnections = () => {
+export const initConnections = (onDisconnect?: () => void) => {
   stopConnections()
 
   const accessor = connectionAccessor()
-  const source = driver().connections.subscribe()
+  const source = driver().connections.subscribe(onDisconnect)
   let previousMap = new Map<string, Connection>()
 
   const unwatch = watch(source.data, (payload) => {

@@ -182,6 +182,16 @@ const en = {
   logSettings: 'Log settings',
   ruleSettings: 'Rule settings',
   connectionDetails: 'Connection details',
+  connectionRouteTitle: 'How the core routed this connection',
+  connectionRouteTarget: 'Destination',
+  connectionRouteSniffed: 'Sniffed domain',
+  connectionRouteRule: 'Matched rule',
+  connectionRouteReportedChain: 'Proxy chain',
+  connectionRouteDnsMode: 'DNS mode',
+  connectionRouteRemote: 'Remote destination',
+  connectionRouteNotReported: 'Not reported by the core',
+  connectionRouteObservedOnly:
+    'Traffic that bypasses the core is not visible here. DNS mode alone does not determine the route.',
   customTheme: 'Custom theme',
   customCSS: 'Custom CSS',
   customCSSTip:
@@ -211,6 +221,10 @@ const en = {
   backendConnecting: 'Connecting...',
   backendReachable: 'Connected',
   backendUnreachable: 'Connection failed',
+  backendCredentialsRejected: 'Credentials rejected',
+  backendStaleRetrying: 'Data is out of date. Reconnecting automatically…',
+  backendStaleNeedsCredentials:
+    'Data is out of date. Update the controller credentials to reconnect.',
   switchToAnotherBackend: 'Switch to another backend',
   autoSwitchBackend: 'Switch to the first reachable backend',
   noReachableBackend: 'None of the other backends are reachable.',

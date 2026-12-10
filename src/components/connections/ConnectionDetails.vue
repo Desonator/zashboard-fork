@@ -32,28 +32,29 @@
         v-if="activeTab === 'overview'"
         class="flex flex-1 flex-col gap-3 overflow-y-auto p-4"
       >
+        <ConnectionRouteExplanation
+          v-if="clashConnection"
+          :connection="clashConnection"
+        />
         <template
           v-for="section in sections"
           :key="section.id"
         >
-          <div class="border-base-content/8 bg-base-200/40 rounded-lg border p-3">
-            <div class="text-primary mb-2 text-sm font-semibold">{{ section.title }}</div>
-            <div class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              <template
-                v-for="row in section.rows"
-                :key="row.label"
-              >
-                <div class="text-base-content/60">{{ row.label }}</div>
-                <div class="min-w-0 break-all">{{ row.value }}</div>
-              </template>
-            </div>
-          </div>
+          <ConnectionDetailSection :title="section.title">
+            <template
+              v-for="row in section.rows"
+              :key="row.label"
+            >
+              <dt>{{ row.label }}</dt>
+              <dd>{{ row.value }}</dd>
+            </template>
+          </ConnectionDetailSection>
 
-          <div
+          <ConnectionDetailSection
             v-if="section.id === 'sourceAndDestination' && showGeoInfo"
-            class="border-base-content/8 bg-base-200/40 rounded-lg border p-3 text-sm"
+            :title="$t('geoInfo')"
+            :field-grid="false"
           >
-            <div class="text-primary mb-2 font-semibold">{{ $t('geoInfo') }}</div>
             <div class="flex flex-wrap items-center gap-1">
               <ArrowRightCircleIcon class="h-4 w-4 shrink-0" />
               <div>{{ details?.ip }}</div>
@@ -78,7 +79,7 @@
                 {{ details?.organization }}
               </div>
             </div>
-          </div>
+          </ConnectionDetailSection>
         </template>
       </div>
 
@@ -202,11 +203,17 @@ import { useI18n } from 'vue-i18n'
 import VueJsonPretty from 'vue-json-pretty'
 import 'vue-json-pretty/lib/styles.css'
 import ProxyIcon from '../proxies/ProxyIcon.vue'
+import ConnectionDetailSection from './ConnectionDetailSection.vue'
+import ConnectionRouteExplanation from './ConnectionRouteExplanation.vue'
 
 const KEY = CONNECTIONS_TABLE_ACCESSOR_KEY
 
 const { infoConn, connectionDetailModalShow } = useConnections()
 const { t } = useI18n()
+const clashConnection = computed(() => {
+  const conn = infoConn.value
+  return conn && 'metadata' in conn ? conn : null
+})
 const details = ref<IPInfo | null>(null)
 const selectedProxy = ref('')
 const sourceIPDialogVisible = ref(false)

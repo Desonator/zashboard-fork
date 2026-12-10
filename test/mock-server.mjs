@@ -127,6 +127,8 @@ export const createMockServer = async ({
   nodes = 60,
   connections = 300,
   providers: providerCount = 4,
+  beforeRequest = null,
+  acceptUpgrade = null,
 } = {}) => {
   const fixture = buildFixture({ groups, nodes, connections, providers: providerCount })
   const { proxies, providers, nodeNames, activeConnections } = fixture
@@ -189,6 +191,8 @@ export const createMockServer = async ({
       res.writeHead(204, CORS)
       return res.end()
     }
+
+    if (beforeRequest && (await beforeRequest(req, res, pathname))) return
 
     // 测试脚本用来切换上面那两个开关
     if (pathname === '/__mock/control') {
@@ -254,6 +258,7 @@ export const createMockServer = async ({
   const liveSockets = new Set()
 
   server.on('upgrade', (req, socket) => {
+    if (acceptUpgrade && !acceptUpgrade(req)) return socket.destroy()
     liveSockets.add(socket)
     socket.on('close', () => liveSockets.delete(socket))
     const accept = createHash('sha1')
@@ -307,6 +312,9 @@ export const createMockServer = async ({
     ...fixture,
     url: `http://127.0.0.1:${actualPort}`,
     port: actualPort,
+    dropStreams: () => {
+      for (const socket of liveSockets) socket.destroy()
+    },
     close: () =>
       new Promise((resolve) => {
         for (const socket of liveSockets) socket.destroy()

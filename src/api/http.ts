@@ -1,5 +1,6 @@
 import { showNotification } from '@/helper/notification'
 import { getUrlFromBackend } from '@/helper/utils'
+import { backendLinkEpoch, rejectedClashBackend } from '@/store/backend-link'
 import { activeBackend, activeUuid, backendManagerView, openBackendManager } from '@/store/setup'
 import type { Backend } from '@/types'
 import axios, { type AxiosError, CanceledError } from 'axios'
@@ -11,6 +12,7 @@ declare module 'axios' {
   interface AxiosRequestConfig {
     daeReauth?: boolean
     dashboardBackendUuid?: string
+    dashboardLinkEpoch?: number
   }
 }
 
@@ -24,6 +26,10 @@ const matchesBackend = (
 
 axios.interceptors.request.use(async (config) => {
   const backend = activeBackend.value
+
+  if (backend?.type === 'clash' && rejectedClashBackend.value === backend) {
+    throw new CanceledError('Controller rejected this profile’s credentials')
+  }
 
   if (config.daeReauth && !matchesBackend(config, backend)) {
     throw new CanceledError('Backend changed before retry')
@@ -39,6 +45,7 @@ axios.interceptors.request.use(async (config) => {
 
   if (backend) {
     config.dashboardBackendUuid = backend.uuid
+    config.dashboardLinkEpoch = backendLinkEpoch
     config.baseURL = getUrlFromBackend(backend)
 
     const token = isDaePasswordMode(backend)
@@ -65,6 +72,18 @@ axios.interceptors.response.use(
     const config = error.config
 
     if (error.status !== 401 || !config || !matchesBackend(config, backend)) throw error
+
+    if (backend.type === 'clash') {
+      // Ignore a response for credentials that have since been edited.
+      if (
+        config.dashboardLinkEpoch === backendLinkEpoch &&
+        (config.headers?.Authorization || '') ===
+          (backend.password ? 'Bearer ' + backend.password : '')
+      ) {
+        rejectedClashBackend.value = backend
+      }
+      throw error
+    }
 
     if (isDaePasswordMode(backend) && !config.daeReauth) {
       const current = daeBearer(backend)

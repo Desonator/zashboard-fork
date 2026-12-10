@@ -2,6 +2,8 @@
   <Transition name="connection-error">
     <div
       v-if="visible && activeBackend"
+      data-testid="backend-connection-error"
+      role="alert"
       class="bg-base-200/80 fixed inset-0 z-[100000] flex items-center justify-center overflow-auto p-4 backdrop-blur-sm"
     >
       <div
@@ -14,7 +16,9 @@
             <ExclamationTriangleIcon class="h-5 w-5" />
           </span>
           <div class="min-w-0 flex-1">
-            <h1 class="text-base font-medium">{{ $t('backendUnreachable') }}</h1>
+            <h1 class="text-base font-medium">
+              {{ $t(unauthorized ? 'backendCredentialsRejected' : 'backendUnreachable') }}
+            </h1>
             <div class="text-base-content/60 truncate text-sm">{{ label }}</div>
             <div
               v-if="url !== label"
@@ -26,8 +30,16 @@
         </div>
 
         <div class="bg-error/10 text-error rounded-lg px-3 py-2 text-xs leading-5 break-all">
-          {{ detail || $t('backendConnectionFailed') }}
+          {{ unauthorized ? $t('diagnosisUnauthorized') : detail || $t('backendConnectionFailed') }}
         </div>
+
+        <p
+          v-if="probe?.stale"
+          data-testid="backend-stale"
+          class="text-base-content/70 text-xs"
+        >
+          {{ $t(unauthorized ? 'backendStaleNeedsCredentials' : 'backendStaleRetrying') }}
+        </p>
 
         <div class="flex gap-2">
           <button
@@ -118,6 +130,7 @@ const probe = computed(() =>
   backendProbe.value?.uuid === activeUuid.value ? backendProbe.value : undefined,
 )
 const isRetrying = computed(() => probe.value?.status === 'probing')
+const unauthorized = computed(() => probe.value?.reason === 'unauthorized')
 
 const failed = ref(false)
 
@@ -150,11 +163,14 @@ watch(
       return
     }
     if (value.status !== 'failed') return
+    if (value.reason === 'unauthorized' || !value.message) {
+      detail.value = ''
+      return
+    }
 
-    const target = value.uuid
     const described = await describeConnectionError(value.message, url.value)
 
-    if (activeUuid.value === target) {
+    if (probe.value === value) {
       detail.value = described
     }
   },

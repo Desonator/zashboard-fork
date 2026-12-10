@@ -1,6 +1,6 @@
 {
   "name": "zashboard",
-  "version": "3.30.31",
+  "version": "3.30.32",
   "description": "A Dashboard Using Clash API",
   "license": "MIT",
   "type": "module",
@@ -22,7 +22,9 @@
     "test:mock": "node test/mock-server.mjs",
     "test:setup": "node test/setup.mjs",
     "test:verify": "node test/verify.mjs",
-    "type-check": "vue-tsc --build --force"
+    "type-check": "vue-tsc --build --force",
+    "test:recovery": "node test/recovery.mjs",
+    "test:connection-route": "node test/connection-route-model.mjs && node test/connection-route.mjs"
   },
   "dependencies": {
     "@eslint/plugin-kit": "^0.7.2",
