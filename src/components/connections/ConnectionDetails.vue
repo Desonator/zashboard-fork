@@ -32,6 +32,10 @@
         v-if="activeTab === 'overview'"
         class="flex flex-1 flex-col gap-3 overflow-y-auto p-4"
       >
+        <ConnectionRouteExplanation
+          v-if="clashConnection"
+          :connection="clashConnection"
+        />
         <template
           v-for="section in sections"
           :key="section.id"
@@ -202,11 +206,16 @@ import { useI18n } from 'vue-i18n'
 import VueJsonPretty from 'vue-json-pretty'
 import 'vue-json-pretty/lib/styles.css'
 import ProxyIcon from '../proxies/ProxyIcon.vue'
+import ConnectionRouteExplanation from './ConnectionRouteExplanation.vue'
 
 const KEY = CONNECTIONS_TABLE_ACCESSOR_KEY
 
 const { infoConn, connectionDetailModalShow } = useConnections()
 const { t } = useI18n()
+const clashConnection = computed(() => {
+  const conn = infoConn.value
+  return conn && 'metadata' in conn ? conn : null
+})
 const details = ref<IPInfo | null>(null)
 const selectedProxy = ref('')
 const sourceIPDialogVisible = ref(false)

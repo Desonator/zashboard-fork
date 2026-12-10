@@ -182,6 +182,16 @@ const en = {
   logSettings: 'Log settings',
   ruleSettings: 'Rule settings',
   connectionDetails: 'Connection details',
+  connectionRouteTitle: 'How the core routed this connection',
+  connectionRouteTarget: 'Destination',
+  connectionRouteSniffed: 'Sniffed domain',
+  connectionRouteRule: 'Matched rule',
+  connectionRouteReportedChain: 'Chain from group to outbound',
+  connectionRouteDnsMode: 'DNS mode for this connection',
+  connectionRouteRemote: 'Remote destination reported by the core',
+  connectionRouteNotReported: 'Not reported by the core',
+  connectionRouteObservedOnly:
+    'This view only shows what the core reported for this connection. Traffic that bypasses the core is not visible here; DNS mode alone does not determine the route.',
   customTheme: 'Custom theme',
   customCSS: 'Custom CSS',
   customCSSTip:

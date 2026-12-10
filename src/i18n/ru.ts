@@ -184,6 +184,16 @@ const ru: LANG_MESSAGE = {
   logSettings: 'Настройки журнала',
   ruleSettings: 'Настройки правил',
   connectionDetails: 'Детали подключения',
+  connectionRouteTitle: 'Как ядро обработало соединение',
+  connectionRouteTarget: 'Назначение',
+  connectionRouteSniffed: 'Домен из анализа трафика',
+  connectionRouteRule: 'Сработавшее правило',
+  connectionRouteReportedChain: 'Цепочка от группы к выходу',
+  connectionRouteDnsMode: 'Режим DNS для соединения',
+  connectionRouteRemote: 'Удалённое назначение по данным ядра',
+  connectionRouteNotReported: 'Ядро не сообщило',
+  connectionRouteObservedOnly:
+    'Здесь только данные этого соединения из API ядра. Трафик, прошедший мимо ядра, в панели не виден; режим DNS сам по себе не определяет маршрут.',
   customTheme: 'Пользовательская тема',
   customCSS: 'Пользовательский CSS',
   customCSSTip:

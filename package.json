@@ -23,7 +23,8 @@
     "test:setup": "node test/setup.mjs",
     "test:verify": "node test/verify.mjs",
     "type-check": "vue-tsc --build --force",
-    "test:recovery": "node test/recovery.mjs"
+    "test:recovery": "node test/recovery.mjs",
+    "test:connection-route": "node test/connection-route-model.mjs && node test/connection-route.mjs"
   },
   "dependencies": {
     "@eslint/plugin-kit": "^0.7.2",

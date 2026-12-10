@@ -228,6 +228,7 @@ export default defineComponent<{
       return (
         <div
           class="text-base-content/65 flex cursor-pointer flex-col gap-1 px-3 py-2"
+          data-testid="connection-card"
           onClick={() => handlerInfo(conn)}
         >
           {connectionCardLines.value.map((line) => (
