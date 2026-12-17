@@ -2,6 +2,8 @@
 
 [Русская версия](./README.md) · [Releases](https://github.com/Desonator/zashboard-fork/releases) · [Builds](https://github.com/Desonator/zashboard-fork/actions)
 
+[![Build](https://github.com/Desonator/zashboard-fork/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Desonator/zashboard-fork/actions/workflows/build.yml) · [Install](#install) · [ASClash mode](#asclash) · [Smart](#smart) · [Connections](#route) · [Tests](test/README.md)
+
 Zashboard is a web dashboard for managing proxies and monitoring a network core through its API. This repository is a fork of [Zephyruso/Zashboard](https://github.com/Zephyruso/zashboard), with additional Smart-group features and its own release channel.
 
 <p align="center">
@@ -17,7 +19,29 @@ Zashboard is a web dashboard for managing proxies and monitoring a network core 
 - Save multiple backend connections and customize themes, fonts, and CSS; install the dashboard as a PWA.
 - Works with Mihomo and Clash API-compatible cores; the DAE API is also supported. Specific features depend on the connected core's API.
 
+<a id="route"></a>
+
+### Checking a route
+
+Open a new connection’s details and compare the matched rule with the proxy chain. `DIRECT` means the core handled the connection and chose a direct route. Router traffic that bypasses the core never appears in its API. A missing entry alone cannot prove bypass.
+
+<details>
+<summary><strong>After a core restart</strong></summary>
+
+Wait for the dashboard to reconnect and open a fresh connection. DNS mode is separate from the route. If prompted for authentication, check the selected backend’s secret.
+
+<details>
+<summary><strong>⚙️ Browser · HTTP and WebSocket</strong></summary>
+
+The [Clash session](src/assembly/session.ts) stops streams on disconnect. After a network failure the retry delay doubles from 1 to 16 seconds. Once the probe succeeds, the client refreshes its snapshot and reopens streams. Authentication rejection follows a separate path.
+
+</details>
+
+</details>
+
 ## Features added by this fork
+
+<a id="asclash"></a>
 
 ### Using ASClash
 
@@ -27,8 +51,23 @@ for a same-origin API). The setting is stored per backend. Manage configuration,
 providers and updates in LuCI; Zashboard keeps diagnostics, proxy selection and latency tests.
 This restricts the dashboard client, not the permissions of the underlying API credentials.
 
-The release workflow also builds `dist-no-fonts.zip` without bundled text fonts for
-devices with less storage. Use a release that actually contains the asset.
+<details>
+<summary><strong>Where to make changes in ASClash mode</strong></summary>
+
+| Zashboard | LuCI → ASClash |
+| --- | --- |
+| Connections, latency tests, proxy selection | Configuration, providers, updates and restarts |
+
+<details>
+<summary><strong>⚙️ API request policy</strong></summary>
+
+The [HTTP client](src/api/http.ts) checks method and path before sending a request. The [ASClash policy](src/api/asclash-policy.ts) permits reads and cancels requests such as `PATCH /configs` and `POST /restart`. Other clients using the same secret retain their permissions.
+
+</details>
+
+</details>
+
+<a id="smart"></a>
 
 ### Smart groups
 
@@ -40,9 +79,21 @@ When the core reports groups with `type: smart` and exposes Smart weights, the d
 - the three highest-weight nodes in a group's chain;
 - sorting of Smart-group nodes by usage frequency.
 
+<details>
+<summary><strong>Reading Smart weights and history</strong></summary>
+
 Each Smart-specific feature is shown only when Smart groups are present in API data. On official Mihomo without Smart groups, the related settings and indicators are hidden while ordinary proxy groups remain available. The final-outbound setting is generic and can be used without Smart. The three highest-weight nodes are Smart candidates, not a guaranteed route for an individual connection.
 
 Weight history is stored locally in the browser and kept separately for each backend. The dashboard records changes only and does not add network polling for this history.
+
+<details>
+<summary><strong>⚙️ Browser storage</strong></summary>
+
+The [Smart module](src/assembly/proxies/smart.ts) stores changes in `localStorage` by backend ID. On load it retains up to 10,000 recent entries within 90 days. Clearing site data removes this history.
+
+</details>
+
+</details>
 
 ### Latency and nested groups
 
@@ -51,19 +102,19 @@ Weight history is stored locally in the browser and kept separately for each bac
 - The latency tooltip shows measurement history. A `ping-config` data-transfer status is shown when the core returns the corresponding profile and result.
 - Proxy cards have a medium size option in addition to small and large.
 
-### Periodic checks in Prizrak-Core
+<details>
+<summary><strong>Periodic checks in Prizrak-Core</strong></summary>
 
-In Prizrak-Core, `interval` sets the check period, but `lazy` defaults to `true`: background checks are skipped while a group is not selected, so its history does not grow. Set `lazy: false` on the group if you want its history to update even when it is not selected. This also applies to the additional `ping-config` checks.
+Dashboard refresh and core health checks run independently. If an inactive group has no new measurements, check `lazy`. For background checks on a compatible Prizrak-Core version, add these fields to the existing group.
 
 ```yaml
-- name: 'Primary'
-  type: fallback
-  url: https://captive.apple.com/generate_204
-  interval: 60
-  lazy: false
+interval: 60
+lazy: false
 ```
 
 See the [Prizrak-Core proxy-group fields](https://core.prizrak.app/config/proxy-groups/) documentation for details.
+
+</details>
 
 ### Fork updates
 
@@ -76,6 +127,8 @@ external-ui-url: https://github.com/Desonator/zashboard-fork/releases/latest/dow
 
 The dashboard's update check and the core's `external-ui-url` are separate settings: the first selects the repository used for update notifications, and the second tells the core where to download the panel files.
 
+<a id="install"></a>
+
 ## Installation
 
 1. Download `dist.zip` from the [Releases page](https://github.com/Desonator/zashboard-fork/releases).
@@ -83,6 +136,8 @@ The dashboard's update check and the core's `external-ui-url` are separate setti
 3. Connect to the core API. If the dashboard is served from the API's origin and no backend is saved yet, Zashboard tries to connect automatically. Otherwise, enter the API address and secret on the setup page.
 
 `dist.zip` contains the ready-to-serve dashboard. GitHub's `Source code` archives contain source files and are not installable UI packages.
+
+For limited storage, choose `dist-no-fonts.zip` without bundled text fonts when the release includes it.
 
 ### Build from source
 
@@ -114,12 +169,27 @@ GitHub Actions builds the project on pushes to `main`. Pushing a version tag suc
 Basic format:
 
 ```text
-http://host:port/#/setup?hostname=192.168.1.1&port=9090&secret=...
+https://dashboard.example/#/setup?hostname=router.example&port=9090
 ```
 
-Supported parameters include `protocol`, `hostname`, `port`, `secondaryPath`, `secret`, `label`, `type=dae`, `disableUpgradeCore=1`, and `disableTunMode=1`. The values `disableUpgradeCore=core` and `disableTunMode=tun` also hide those controls. Parameters can be placed in the page's query string or after `?` in the URL fragment; if repeated, the fragment value takes precedence. The secret is sent in clear text as part of the URL; use this only in an appropriate environment and never publish a URL containing a real secret.
+> [!WARNING]
+> Enter the secret in the setup form. A URL containing `secret` can remain in browser history or appear in screenshots.
+
+<details>
+<summary><strong>URL parameters and API discovery</strong></summary>
+
+`protocol` · `hostname` · `port` · `secondaryPath` · `label` · `type=dae` · `managedBy=asclash`
 
 If no backend has been saved and `hostname` is omitted, the dashboard probes the current page's origin. It also tries `http://127.0.0.1:9090` as a fallback. When authentication is rejected, the address remains in the form so you can enter the secret manually.
+
+<details>
+<summary><strong>⚙️ Link compatibility</strong></summary>
+
+The [URL parser](src/helper/utils.ts) still reads `disableUpgradeCore` and `disableTunMode`. These fields do not guarantee hidden controls. The API server enforces permissions.
+
+</details>
+
+</details>
 
 ## Developer checks
 
@@ -131,6 +201,8 @@ pnpm test:bench
 pnpm test:verify
 pnpm test:setup
 node test/collapse.mjs
+pnpm test:recovery
+pnpm test:connection-route
 ```
 
 ## Upstream and license
