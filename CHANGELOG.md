@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.30.34](https://github.com/Desonator/zashboard-fork/compare/v3.30.33...v3.30.34) (2026-12-28)
+
+### Bug fixes
+
+* Keep queued latency tests, proxy selection and maintenance actions scoped to their original controller session. Clear stale controller data when changing profiles.
+* Disconnect idle UDP connections only after observing unchanged traffic counters for the configured interval; calculate transfer rates using elapsed time.
+* Respect latency capabilities and timeout settings, stop cyclic proxy-group traversal, and tolerate malformed WebSocket frames and mixed IPv4/IPv6 labels.
+* Preserve existing DAE profile types during legacy profile migration and bound log retention.
+
+### Verification
+
+* Added deterministic and Chromium regressions in CI.
+* Tested the packaged dashboard with simulated controllers and smoke-tested actual Mihomo and Prizrak-Core with an isolated local HTTP flow.
+
 # Changelog
 
 ## [3.30.0](https://github.com/Zephyruso/zashboard/compare/v3.29.1...v3.30.0) (2026-10-28)
