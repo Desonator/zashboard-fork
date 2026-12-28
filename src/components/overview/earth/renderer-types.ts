@@ -1,3 +1,4 @@
+import type { ConnectionEgress } from '@/helper/clash-egress'
 import type * as THREE from 'three/webgpu'
 import type { EarthProjection } from './projection'
 import type { EarthEndpointInfo, EarthLocation, EarthRoute } from './types'
@@ -27,7 +28,7 @@ export interface EarthRenderer {
 
 export interface EarthRenderEndpoint extends EarthEndpointInfo {
   key: string
-  direct: boolean
+  egress: ConnectionEgress
   latitude: number
   longitude: number
   position: THREE.Vector3

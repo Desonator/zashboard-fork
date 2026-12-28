@@ -234,8 +234,8 @@ try {
     `${before.now} ${before.latency} → ${afterSelect.now} ${afterSelect.latency}`,
   )
 
-  // ② 往 history push:面板测速模式下逐个节点乐观写入,同样不换 proxyMap 引用。
-  //    让 mock 的测速端点慢一点、值固定,才采得到中间态(否则一瞬间就被 fetchProxies 覆盖)。
+  // ② Verify that URL-specific history updates after the authoritative post-batch snapshot.
+  // No optimistic latency values may be invented from the delay HTTP response.
   await harness.setMockControl({ stableLatency: true, latencyDelayMs: 800, latencyValue: 999 })
 
   let lastSample = []
@@ -254,7 +254,7 @@ try {
   )
 
   check(
-    '面板测速逐个写入的延迟能实时刷新',
+    '面板测速后刷新核心 URL 历史',
     sawPushedValue !== null,
     sawPushedValue !== null
       ? '节点卡片出现 999'
@@ -299,7 +299,10 @@ try {
   // 让激活节点落在列表末尾,并给各节点恢复递增延迟；窄屏下展开时必须瞬时定位到底部。
   harness.mock.proxies[SELECTOR_GROUP].now = harness.mock.nodeNames.at(-1)
   harness.mock.nodeNames.forEach((name, index) => {
-    harness.mock.proxies[name].history = [{ time: new Date().toISOString(), delay: 50 + index }]
+    const history = [{ time: new Date().toISOString(), delay: 50 + index }]
+    const node = harness.mock.proxies[name]
+    node.history = history
+    node.extra['https://www.gstatic.com/generate_204'] = { alive: true, history }
   })
   await harness.setMockControl({ stableLatency: true, latencyDelayMs: 0, latencyValue: 999 })
 

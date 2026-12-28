@@ -11,6 +11,8 @@ const FLOW_STREAK_LENGTH = 0.14
 const FLOW_STREAK_SEGMENTS = 14
 const FLOW_COLOR = new THREE.Color('#ffffff')
 const FLAT_LIGHT_FLOW_COLOR = new THREE.Color('#5ad9ef')
+const UNKNOWN_COLOR = new THREE.Color('#9ca3af')
+const UNKNOWN_LINE_COLOR = new THREE.Color('#6b7280')
 const DIRECT_FLOW_COLOR = new THREE.Color('#ff9f43')
 const LINE_ORIGIN_COLOR = new THREE.Color('#b8f7ff')
 const LINE_DESTINATION_COLOR = new THREE.Color('#4f9dff')
@@ -127,11 +129,14 @@ export const createRouteLayer = (options: RouteLayerOptions): RouteLayer => {
 
     let flowSegmentIndex = 0
     for (const runtime of runtimeRoutes) {
-      const flowColor = runtime.route.direct
-        ? DIRECT_FLOW_COLOR
-        : isFlatLook() && colorScheme === 'light'
-          ? FLAT_LIGHT_FLOW_COLOR
-          : FLOW_COLOR
+      const flowColor =
+        runtime.route.egress === 'unknown'
+          ? UNKNOWN_COLOR
+          : runtime.route.egress === 'direct'
+            ? DIRECT_FLOW_COLOR
+            : isFlatLook() && colorScheme === 'light'
+              ? FLAT_LIGHT_FLOW_COLOR
+              : FLOW_COLOR
 
       for (const direction of ['upload', 'download'] as const) {
         const rate = runtime.route[direction]
@@ -213,8 +218,18 @@ export const createRouteLayer = (options: RouteLayerOptions): RouteLayer => {
       }
 
       const lastIndex = routePoints.length - 1
-      const originColor = route.direct ? DIRECT_LINE_ORIGIN_COLOR : LINE_ORIGIN_COLOR
-      const destinationColor = route.direct ? DIRECT_LINE_DESTINATION_COLOR : LINE_DESTINATION_COLOR
+      const originColor =
+        route.egress === 'unknown'
+          ? UNKNOWN_COLOR
+          : route.egress === 'direct'
+            ? DIRECT_LINE_ORIGIN_COLOR
+            : LINE_ORIGIN_COLOR
+      const destinationColor =
+        route.egress === 'unknown'
+          ? UNKNOWN_LINE_COLOR
+          : route.egress === 'direct'
+            ? DIRECT_LINE_DESTINATION_COLOR
+            : LINE_DESTINATION_COLOR
 
       for (let pointIndex = 0; pointIndex < lastIndex; pointIndex += 1) {
         const start = routePoints[pointIndex]

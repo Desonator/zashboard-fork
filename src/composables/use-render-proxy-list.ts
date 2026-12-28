@@ -1,4 +1,10 @@
-import { latencyMapOf, proxyMap, smartOrderMap, type LatencyMap } from '@/assembly/proxies'
+import {
+  getProxyHealth,
+  latencyMapOf,
+  proxyMap,
+  smartOrderMap,
+  type LatencyMap,
+} from '@/assembly/proxies'
 import { NOT_CONNECTED, PROXY_SORT_TYPE, PROXY_TYPE } from '@/constant'
 import { isProxyGroup } from '@/helper'
 import {
@@ -14,21 +20,24 @@ import {
 } from '@/store/settings'
 import { computed, type ComputedRef } from 'vue'
 
-export function useRenderProxyList(proxies: ComputedRef<string[]>, groupName?: string) {
-  const latencyMap = latencyMapOf(groupName)
+export function useRenderProxyList(
+  proxies: ComputedRef<string[]>,
+  groupName?: string,
+  providerName?: string,
+) {
+  const latencyMap = latencyMapOf(groupName, providerName)
 
   const renderProxies = computed(() => {
-    const filtered = filterProxies(proxies.value, groupName, latencyMap.value)
+    const filtered = filterProxies(proxies.value, groupName, providerName)
 
     return sortProxies(filtered, groupName, latencyMap.value)
   })
 
   const proxiesCount = computed(() => {
-    const latencies = latencyMap.value
     let available = 0
 
-    for (const proxy of renderProxies.value) {
-      if ((latencies.get(proxy) ?? NOT_CONNECTED) !== NOT_CONNECTED) {
+    for (const proxy of proxies.value) {
+      if (getProxyHealth(proxy, groupName, providerName).alive === true) {
         available++
       }
     }
@@ -39,16 +48,12 @@ export function useRenderProxyList(proxies: ComputedRef<string[]>, groupName?: s
   return { renderProxies, proxiesCount }
 }
 
-const filterProxies = (
-  proxies: string[],
-  groupName: string | undefined,
-  latencyMap: LatencyMap,
-) => {
+const filterProxies = (proxies: string[], groupName: string | undefined, providerName?: string) => {
   let result = proxies
 
   if (hideUnavailableProxies.value) {
     result = result.filter(
-      (name) => isProxyGroup(name) || (latencyMap.get(name) ?? NOT_CONNECTED) > NOT_CONNECTED,
+      (name) => isProxyGroup(name) || getProxyHealth(name, groupName, providerName).alive !== false,
     )
   }
 

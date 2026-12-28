@@ -1,3 +1,4 @@
+import type { ConnectionEgress } from '@/helper/clash-egress'
 export const DBIP_CITY_URL = 'https://cdn.jsdelivr.net/npm/dbip-city-lite/dbip-city-lite.mmdb.gz'
 export const DBIP_COMPRESSED_BYTES = 61_700_000
 export const DBIP_STORED_BYTES = 130_200_000
@@ -33,7 +34,7 @@ export interface EarthHostTraffic {
 export interface EarthRoute {
   key: string
   path: Array<EarthLocation & { role: EarthEndpointRole }>
-  direct: boolean
+  egress: ConnectionEgress
   connections: number
   upload: number
   download: number

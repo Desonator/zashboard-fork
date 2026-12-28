@@ -1,0 +1,70 @@
+type ProbeHistory = { time: string; delay: number }[]
+type HealthRecord = { history?: ProbeHistory; alive?: boolean }
+
+export type ProxyHealthSource = HealthRecord & {
+  extra?: Record<string, HealthRecord>
+}
+
+export type ProxyHealth = {
+  url?: string
+  history: ProbeHistory
+  lastAttempt?: ProbeHistory[number]
+  lastSuccess?: ProbeHistory[number]
+  alive?: boolean
+  latency: number
+  state: 'unknown' | 'failed' | 'passed'
+}
+
+// Core histories are keyed by the exact test URL. Generic history is not
+// evidence for a specific URL: the node may have been checked elsewhere.
+export const readProxyHealth = (node?: ProxyHealthSource, url?: string): ProxyHealth => {
+  const record = url ? node?.extra?.[url] : node
+  const history = record?.history ?? []
+  const lastAttempt = history.at(-1)
+  let lastSuccess: ProbeHistory[number] | undefined
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (Number.isFinite(history[i].delay) && history[i].delay > 0) {
+      lastSuccess = history[i]
+      break
+    }
+  }
+  const passed = Number.isFinite(lastAttempt?.delay) && lastAttempt!.delay > 0
+  return {
+    url,
+    history,
+    lastAttempt,
+    lastSuccess,
+    // Generic alive without any measurements is often only the core's
+    // initial optimistic default. URL-specific health is authoritative.
+    alive:
+      record && (url || lastAttempt)
+        ? typeof record.alive === 'boolean'
+          ? record.alive
+          : lastAttempt
+            ? passed
+            : undefined
+        : undefined,
+    latency: passed ? lastAttempt!.delay : 0,
+    state: !lastAttempt ? 'unknown' : passed ? 'passed' : 'failed',
+  }
+}
+
+export const normalizeExpectedStatus = (expected?: string | number) => {
+  const value =
+    typeof expected === 'number' || typeof expected === 'string' ? String(expected).trim() : ''
+  return value || undefined
+}
+
+// A positive HTTP delay response is not proof of health. An expected-status
+// rejection can still return HTTP 200 and a positive delay, while ping-config
+// can keep alive=true after a failed last sample. Use a new core history entry;
+// an unchanged history may be a suppressed check, not a successful probe.
+export const classifyNewProbe = (before: ProxyHealth, after: ProxyHealth): ProxyHealth['state'] => {
+  const current = after.lastAttempt
+  if (!current) return 'unknown'
+  const previous = before.lastAttempt
+  if (previous && previous.time === current.time && previous.delay === current.delay) {
+    return 'unknown'
+  }
+  return after.state
+}

@@ -39,12 +39,18 @@ export const deleteFixedProxyAPI = (proxyGroup: string) => {
   return axios.delete(`/proxies/${encodeURIComponent(proxyGroup)}`)
 }
 
-export const fetchProxyLatencyAPI = (proxyName: string, url: string, timeout: number) => {
+export const fetchProxyLatencyAPI = (
+  proxyName: string,
+  url: string,
+  timeout: number,
+  expected?: string,
+) => {
   return axios.get<{ delay: number }>(`/proxies/${encodeURIComponent(proxyName)}/delay`, {
     timeout: timeout + 3000,
     params: {
       url,
       timeout,
+      expected,
     },
   })
 }
@@ -54,6 +60,7 @@ export const fetchProxyProviderLatencyAPI = (
   proxyName: string,
   url: string,
   timeout: number,
+  expected?: string,
 ) => {
   return axios.get<{ delay: number }>(
     `/providers/proxies/${encodeURIComponent(providerName)}/${encodeURIComponent(proxyName)}/healthcheck`,
@@ -62,17 +69,24 @@ export const fetchProxyProviderLatencyAPI = (
       params: {
         url,
         timeout,
+        expected,
       },
     },
   )
 }
 
-export const fetchProxyGroupLatencyAPI = (proxyName: string, url: string, timeout: number) => {
+export const fetchProxyGroupLatencyAPI = (
+  proxyName: string,
+  url: string,
+  timeout: number,
+  expected?: string,
+) => {
   return axios.get<Record<string, number>>(`/group/${encodeURIComponent(proxyName)}/delay`, {
     timeout: timeout + 3000,
     params: {
       url,
       timeout,
+      expected,
     },
   })
 }
@@ -294,12 +308,15 @@ export const deleteStorageAPI = () => {
 export const fetchSmartWeightsAPI = () => {
   return axios.get<{
     message: string
-    weights: Record<string, NodeRank[]>
-  }>(`/group/weights`)
+    weights: Record<string, NodeRank[] | null>
+    errors?: Record<string, unknown>
+  }>(`/group/weights`, { timeout: SNAPSHOT_TIMEOUT })
 }
 
 export const fetchOneSmartGroupWeightsAPI = (group: string) =>
-  axios.get<{ weights: NodeRank[] }>(`/group/${encodeURIComponent(group)}/weights`)
+  axios.get<{ weights: NodeRank[] | null }>(`/group/${encodeURIComponent(group)}/weights`, {
+    timeout: SNAPSHOT_TIMEOUT,
+  })
 
 export const flushSmartGroupWeightsAPI = () => {
   return axios.post(`/cache/smart/flush`)

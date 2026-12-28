@@ -32,6 +32,42 @@
         </button>
       </form>
     </div>
+    <div class="text-base-content/65 text-xs leading-5">
+      <p>{{ $t('dnsQueryApiHint') }}</p>
+      <p v-if="activeBackend?.type === 'clash'">{{ $t('dnsQueryFakeIpHint') }}</p>
+      <p
+        v-if="isAsclashManaged"
+        class="mt-1"
+      >
+        {{ $t('dnsQueryAsclashHint') }}
+      </p>
+    </div>
+    <div
+      aria-live="polite"
+      class="text-base-content/70 text-xs"
+    >
+      <span v-if="loading">{{ $t('dnsQueryPending') }}</span>
+      <span
+        v-else-if="error"
+        class="text-error"
+        >{{ error }}</span
+      >
+      <template v-else-if="resultAt">
+        <span>{{ $t('dnsQueryResultAt', { time: resultAt.toLocaleString() }) }}</span>
+        <span
+          v-if="rcode !== null"
+          class="ml-2"
+          :class="rcode === 0 ? '' : 'text-error'"
+        >
+          DNS RCODE: {{ rcode }}
+        </span>
+        <span
+          v-if="!resultList?.length"
+          class="ml-2"
+          >{{ $t('dnsQueryNoAnswers') }}</span
+        >
+      </template>
+    </div>
     <div
       v-if="resultList?.length"
       class="bg-base-200/30 max-h-96 overflow-y-auto rounded-sm"
@@ -83,13 +119,18 @@
 </template>
 
 <script lang="ts" setup>
+import { isAsclashManaged } from '@/assembly/backend'
 import { queryDNS } from '@/assembly/config'
+import { backendProbe, version } from '@/assembly/version'
 import { getIPInfo, type IPInfo } from '@/api/geoip'
-import { notifyRequestError } from '@/helper/request-error'
+import { createLatestRequestGuard } from '@/helper/latest-request'
+import { getRequestErrorMessage } from '@/helper/request-error'
+import { backendLinkEpoch } from '@/store/backend-link'
+import { activeBackend } from '@/store/setup'
 import { useStorage } from '@/composables/use-storage'
 import type { DNSQuery } from '@/types'
 import { MagnifyingGlassIcon, MapPinIcon, ServerIcon } from '@heroicons/vue/24/outline'
-import { reactive, ref } from 'vue'
+import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import TextInput from '../../common/TextInput.vue'
 
 const DNS_TYPE_LABELS: Record<number, string> = {
@@ -105,6 +146,31 @@ const form = reactive({
 })
 const details = ref<IPInfo | null>(null)
 const resultList = ref<DNSQuery['Answer']>([])
+const resultAt = ref<Date | null>(null)
+const rcode = ref<number | null>(null)
+const loading = ref(false)
+const error = ref('')
+const guard = createLatestRequestGuard(() => backendLinkEpoch)
+
+const reset = () => {
+  guard.invalidate()
+  resultList.value = []
+  details.value = null
+  resultAt.value = null
+  rcode.value = null
+  loading.value = false
+  error.value = ''
+}
+
+watch([activeBackend, version, () => form.name, () => form.type], reset, { flush: 'sync' })
+watch(
+  backendProbe,
+  (probe) => {
+    if (probe?.status !== 'connected' || probe.stale) reset()
+  },
+  { flush: 'sync' },
+)
+onBeforeUnmount(reset)
 const dnsQueryNameHistory = useStorage<string[]>('cache/dns-query-name-history', [])
 const getDnsTypeLabel = (type: number) => DNS_TYPE_LABELS[type] ?? `TYPE ${type}`
 const updateDnsQueryNameHistory = (history: string[]) => {
@@ -125,18 +191,36 @@ const saveQueryName = (name: string) => {
 }
 
 const query = async () => {
-  saveQueryName(form.name)
+  reset()
+  const params = { name: form.name.trim(), type: form.type.trim() }
+  if (!activeBackend.value || !params.name || !params.type) return
+  saveQueryName(params.name)
+  const current = guard.begin()
+  loading.value = true
 
   try {
-    const data = await queryDNS(form)
-
-    resultList.value = data.Answer
-
-    const ipAnswer = resultList.value?.find(({ type }) => type === 1 || type === 28)
-
-    details.value = ipAnswer ? await getIPInfo(ipAnswer.data) : null
+    const data = await queryDNS(params)
+    if (!current()) return
+    resultList.value = Array.isArray(data.Answer) ? data.Answer : []
+    resultAt.value = new Date()
+    rcode.value =
+      typeof data.Status === 'number' && Number.isInteger(data.Status) ? data.Status : null
+    loading.value = false
   } catch (e) {
-    notifyRequestError(e)
+    if (current()) {
+      error.value = getRequestErrorMessage(e)
+      loading.value = false
+    }
+    return
+  }
+
+  const ipAnswer = resultList.value?.find(({ type }) => type === 1 || type === 28)
+  if (!ipAnswer) return
+  try {
+    const info = await getIPInfo(ipAnswer.data)
+    if (current()) details.value = info
+  } catch {
+    // Optional geolocation is not part of the DNS response.
   }
 }
 </script>

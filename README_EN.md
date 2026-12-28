@@ -45,7 +45,8 @@ The [Clash session](src/assembly/session.ts) stops streams on disconnect. After 
 
 ### Using ASClash
 
-Enable **Managed by ASClash** in the Clash backend form, or launch the dashboard with
+When first opening the dashboard at the core’s own origin, choose standalone or **Managed by ASClash**.
+For any Clash backend, edit the setting in the backend form or launch the dashboard with
 `managedBy=asclash` in the URL fragment (for example `/ui/#/proxies?managedBy=asclash`
 for a same-origin API). The setting is stored per backend. Manage configuration, rules,
 providers and updates in LuCI; Zashboard keeps diagnostics, proxy selection and latency tests.
@@ -84,7 +85,7 @@ When the core reports groups with `type: smart` and exposes Smart weights, the d
 
 Each Smart-specific feature is shown only when Smart groups are present in API data. On official Mihomo without Smart groups, the related settings and indicators are hidden while ordinary proxy groups remain available. The final-outbound setting is generic and can be used without Smart. The three highest-weight nodes are Smart candidates, not a guaranteed route for an individual connection.
 
-Weight history is stored locally in the browser and kept separately for each backend. The dashboard records changes only and does not add network polling for this history.
+Weights refresh separately from proxy snapshots (at most once every 30 seconds on the visible page). Failed groups no longer present old rankings as current. History is stored locally per backend and records only changes.
 
 <details>
 <summary><strong>⚙️ Browser storage</strong></summary>
@@ -97,9 +98,10 @@ The [Smart module](src/assembly/proxies/smart.ts) stores changes in `localStorag
 
 ### Latency and nested groups
 
-- While the proxies page is open and the browser tab is visible, proxy data is refreshed every 10 seconds. Data is refreshed when returning to the tab as well.
-- If a group has no history for its own test URL, latency can be resolved from the active nested proxy chain.
-- The latency tooltip shows measurement history. A `ping-config` data-transfer status is shown when the core returns the corresponding profile and result.
+- Visible proxy group snapshots refresh every 10 seconds; provider details every 30 seconds (10 seconds on the provider tab). Full snapshots are requested on return and after manual tests.
+- Mihomo/Prizrak measurements use exact test-URL history; missing data is unknown, not another group’s delay.
+- Last probe and health eligibility are distinct: Prizrak sampling can keep a node alive after a failed probe. Manual tests respect expected-status and preserve fixed selections.
+- Core API DNS queries can return real addresses even when the DNS listener returns Fake-IP. Client DNS, dnsmasq and WAN DNS (1053) must be checked separately in ASClash.
 - Proxy cards have a medium size option in addition to small and large.
 
 <details>

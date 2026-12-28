@@ -8,6 +8,7 @@
     />
     <span
       class="text-base-content/40 min-w-0 flex-1 truncate text-[11px] tracking-wider uppercase tabular-nums"
+      :title="t('healthCountTip')"
       @mouseenter="checkTruncation"
     >
       {{ proxyGroup.type }} · {{ proxiesCount }}

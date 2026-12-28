@@ -234,6 +234,8 @@ watch(
       ...(backend.username ? { username: backend.username } : {}),
       label: backend.label || '',
       ...(backend.managedBy ? { managedBy: backend.managedBy } : {}),
+      ...(backend.managementConfirmed ? { managementConfirmed: backend.managementConfirmed } : {}),
+      ...(backend.coreSource ? { coreSource: backend.coreSource } : {}),
       disableUpgradeCore: backend.disableUpgradeCore || false,
       disableTunMode: backend.disableTunMode || false,
     }

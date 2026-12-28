@@ -36,12 +36,24 @@ const detectCore = (versionString: string): Core => {
   return /\bmihomo\b/i.test(versionString) ? Core.Mihomo : Core.ClashCompatible
 }
 
+// A bare version from the Clash API cannot distinguish compatible cores.
+// A manually declared source changes labels and documentation only, not capabilities.
+export const coreIdentity = computed(() => {
+  if (core.value === Core.ClashCompatible) {
+    const source = activeBackend.value?.coreSource
+    if (source === 'mihomo') return { type: Core.Mihomo, declared: true }
+    if (source === 'prizrak') return { type: Core.Prizrak, declared: true }
+  }
+  return { type: core.value, declared: false }
+})
+
 export const coreBrand = computed(() => {
-  switch (core.value) {
+  switch (coreIdentity.value.type) {
     case Core.Honk:
       return { logo: HonkLogo, url: 'https://github.com/Glassyiris/honk' }
+    case Core.Unknown:
     case Core.ClashCompatible:
-      return { logo: MetacubexLogo, url: 'https://wiki.metacubex.one/en/api/' }
+      return { logo: null, url: 'https://wiki.metacubex.one/en/api/' }
     case Core.Prizrak:
       return { logo: MetacubexLogo, url: 'https://core.prizrak.app/' }
     case Core.Dae:

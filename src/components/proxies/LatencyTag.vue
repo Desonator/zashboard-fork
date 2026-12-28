@@ -4,6 +4,9 @@
       'latency-tag bg-base-100 h-5 w-10 rounded-xl text-xs select-none md:hover:shadow-sm',
       color,
     ]"
+    :data-health-state="health.state"
+    :data-health-alive="health.alive === undefined ? 'unknown' : String(health.alive)"
+    :aria-label="healthLabel"
     @mouseenter="handlerHistoryTip"
   >
     <Transition name="latency-state">
@@ -15,6 +18,11 @@
         v-else-if="state === 'empty'"
         class="latency-state text-base-content h-3 w-3"
       />
+      <span
+        v-else-if="state === 'failed'"
+        class="latency-state text-sm font-bold"
+        >×</span
+      >
       <div
         v-else
         ref="latencyRef"
@@ -30,7 +38,7 @@
 import { NOT_CONNECTED } from '@/constant'
 import { getColorForLatency } from '@/helper'
 import { useTooltip } from '@/composables/use-tooltip'
-import { getHistoryByName, getLatencyByName, getTestUrl, proxyMap } from '@/assembly/proxies'
+import { getProxyHealth, proxyMap } from '@/assembly/proxies'
 import { BoltIcon } from '@heroicons/vue/24/outline'
 import { CountUp } from 'countup.js'
 import dayjs from 'dayjs'
@@ -39,113 +47,99 @@ import { useI18n } from 'vue-i18n'
 
 const { showTip } = useTooltip()
 const { t } = useI18n()
-const handlerHistoryTip = (e: Event) => {
-  const proxy = proxyMap.value[props.name ?? '']
-  const group = props.groupName ? proxyMap.value[props.groupName] : undefined
-  const testUrl = group?.testUrl || (props.groupName ? getTestUrl(props.groupName) : '')
-  const pingConfig = group?.pingConfig
-  const pingConfigHistory = testUrl ? proxy?.extra?.[testUrl] : undefined
-  const history = getHistoryByName(props.name ?? '', props.groupName) ?? []
-
-  if (!history.length) return
-
-  const visibleHistory = history.slice(-12)
-  const profileHistory = pingConfigHistory?.history ?? []
-  const profileTimestamp = profileHistory.length
-    ? dayjs(profileHistory[profileHistory.length - 1].time).valueOf()
-    : Number.NaN
-  let statusHistoryIndex = -1
-
-  if (
-    pingConfig &&
-    typeof pingConfigHistory?.alive === 'boolean' &&
-    Number.isFinite(profileTimestamp)
-  ) {
-    let nearestDistance = Infinity
-
-    visibleHistory.forEach((item, index) => {
-      const distance = Math.abs(dayjs(item.time).valueOf() - profileTimestamp)
-
-      if (distance < nearestDistance) {
-        nearestDistance = distance
-        statusHistoryIndex = index
-      }
-    })
-
-    if (nearestDistance > 90_000) statusHistoryIndex = -1
-  }
-
-  const historyList = document.createElement('div')
-  const pingColumn = document.createElement('div')
-  const statusColumn = document.createElement('div')
-  const hasStatus = statusHistoryIndex >= 0 && typeof pingConfigHistory?.alive === 'boolean'
-
-  historyList.classList.add('grid', 'w-max', 'grid-cols-[max-content_max-content]', 'gap-x-2')
-  pingColumn.classList.add('flex', 'flex-col', 'gap-1')
-  statusColumn.classList.add(
-    'flex',
-    'flex-col',
-    'gap-1',
-    'border-l',
-    'border-base-content/20',
-    'pl-2',
+const health = computed(() => getProxyHealth(props.name ?? '', props.groupName, props.providerName))
+const healthLabel = computed(() => {
+  const sample = health.value
+  const state = t(
+    sample.state === 'unknown'
+      ? 'healthNoSample'
+      : sample.state === 'passed'
+        ? 'healthLastPassed'
+        : 'healthLastFailed',
   )
+  const availability = t(
+    sample.alive === undefined
+      ? 'healthUnknown'
+      : sample.alive
+        ? 'healthEligible'
+        : 'healthIneligible',
+  )
+  return `${state}; ${availability}`
+})
 
-  visibleHistory.forEach((item, index) => {
-    const pingRow = document.createElement('div')
-    const time = document.createElement('div')
-    const latency = document.createElement('div')
-
+const handlerHistoryTip = (e: Event) => {
+  const sample = health.value
+  const pingConfig = props.groupName ? proxyMap.value[props.groupName]?.pingConfig : undefined
+  const content = document.createElement('div')
+  content.classList.add('flex', 'max-w-[340px]', 'flex-col', 'gap-1')
+  const addLine = (text: string, color = 'text-base-content/80') => {
+    const line = document.createElement('div')
+    line.className = color
+    line.textContent = text
+    content.append(line)
+  }
+  if (sample.url) {
+    addLine(sample.url, 'break-all text-base-content/50 text-xs')
+  }
+  const availability = t(
+    sample.alive === undefined
+      ? 'healthUnknown'
+      : sample.alive
+        ? 'healthEligible'
+        : 'healthIneligible',
+  )
+  addLine(
+    `${t(pingConfig ? 'healthPingConfigAvailability' : 'healthAvailability')}: ${availability}`,
+    sample.alive === true
+      ? 'text-low-latency'
+      : sample.alive === false
+        ? 'text-high-latency'
+        : 'text-base-content/60',
+  )
+  addLine(
+    t(
+      sample.state === 'unknown'
+        ? 'healthNoSample'
+        : sample.state === 'passed'
+          ? 'healthLastPassed'
+          : 'healthLastFailed',
+    ),
+  )
+  if (sample.lastSuccess) {
+    addLine(
+      t('healthLastSuccessful', {
+        time: dayjs(sample.lastSuccess.time).format('YYYY-MM-DD HH:mm:ss'),
+        delay: sample.lastSuccess.delay,
+      }),
+      'text-base-content/60',
+    )
+  }
+  for (const item of sample.history.slice(-12)) {
+    const row = document.createElement('div')
+    const time = document.createElement('span')
+    const delay = document.createElement('span')
+    row.classList.add('flex', 'items-center', 'justify-between', 'gap-2')
     time.textContent = dayjs(item.time).format('YYYY-MM-DD HH:mm:ss')
-    time.classList.add('text-base-content/60')
-    latency.textContent = item.delay + 'ms'
-    latency.className = getColorForLatency(item.delay)
-
-    pingRow.classList.add('flex', 'h-5', 'items-center', 'gap-2', 'whitespace-nowrap')
-    pingRow.append(time, latency)
-    pingColumn.append(pingRow)
-
-    if (hasStatus) {
-      const statusRow = document.createElement('div')
-      statusRow.classList.add('flex', 'h-5', 'items-center', 'whitespace-nowrap')
-
-      if (index === statusHistoryIndex && typeof pingConfigHistory?.alive === 'boolean') {
-        const dataTransferLabel = document.createElement('span')
-        const dataTransferStatus = document.createElement('span')
-
-        dataTransferLabel.classList.add('text-base-content/60')
-        dataTransferLabel.textContent = t('dataTransferLabel')
-        dataTransferStatus.classList.add(
-          pingConfigHistory.alive ? 'text-low-latency' : 'text-high-latency',
-        )
-        dataTransferStatus.textContent = t(
-          pingConfigHistory.alive ? 'dataTransferStatusOk' : 'dataTransferStatusFailed',
-        )
-        statusRow.classList.add('gap-1')
-        statusRow.append(dataTransferLabel, dataTransferStatus)
-      }
-
-      statusColumn.append(statusRow)
-    }
-  })
-
-  historyList.append(pingColumn)
-  if (hasStatus) historyList.append(statusColumn)
-
-  showTip(e, historyList, {
-    delay: [1000, 0],
-    trigger: 'mouseenter',
-    touch: false,
-  })
+    time.classList.add('text-base-content/60', 'whitespace-nowrap')
+    delay.textContent = item.delay > NOT_CONNECTED ? `${item.delay}ms` : t('healthLastFailed')
+    delay.className =
+      item.delay > NOT_CONNECTED ? getColorForLatency(item.delay) : 'text-high-latency'
+    row.append(time, delay)
+    content.append(row)
+  }
+  // Eligibility can represent the sampling window, not the result of a
+  // particular download. Never attach it to an individual history entry.
+  showTip(e, content, { delay: [500, 0], trigger: 'mouseenter', touch: ['hold', 500] })
 }
 
 const props = defineProps<{
   name?: string
   loading?: boolean
   groupName?: string
+  providerName?: string
 }>()
 const latencyRef = ref<HTMLElement | null>(null)
-const latency = computed(() => getLatencyByName(props.name ?? '', props.groupName))
+const latency = computed(() => health.value.latency)
 let countUp: CountUp | null = null
 let shownLatency = latency.value
 
@@ -189,14 +183,18 @@ onUnmounted(() => {
 })
 
 const color = computed(() => {
+  if (health.value.state === 'failed')
+    return health.value.alive ? 'text-warning' : 'text-high-latency'
+  if (health.value.alive === false) return 'text-high-latency'
   return getColorForLatency(latency.value)
 })
 
-type LatencyState = 'loading' | 'empty' | 'value'
+type LatencyState = 'loading' | 'empty' | 'failed' | 'value'
 
 const state = computed<LatencyState>(() => {
   if (props.loading) return 'loading'
-  if (latency.value === NOT_CONNECTED || !latency.value) return 'empty'
+  if (health.value.state === 'failed') return 'failed'
+  if (health.value.state === 'unknown') return 'empty'
   return 'value'
 })
 </script>

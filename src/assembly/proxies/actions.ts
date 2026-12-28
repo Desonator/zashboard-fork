@@ -8,7 +8,7 @@ import { activeBackend } from '@/store/setup'
 import type { Proxy } from '@/types'
 import { last } from 'lodash'
 import { clearSmartWeights, initSmartWeights } from './smart'
-import { IPv6Map, proxyGroupList, proxyMap, proxyProviederList } from './state'
+import { canPinProxyGroup, IPv6Map, proxyGroupList, proxyMap, proxyProviederList } from './state'
 
 const getIPv6FromExtra = (proxy: Proxy) => {
   const ipv6History = proxy.extra?.[IPV6_TEST_URL]?.history
@@ -17,112 +17,154 @@ const getIPv6FromExtra = (proxy: Proxy) => {
 }
 
 let fetchRequestId = 0
+let snapshotRequests = 0
 
-export const fetchProxies = async (refreshSmartWeights = true) => {
+export const fetchProxies = async (
+  refreshSmartWeights = true,
+  refreshProviders = true,
+  background = false,
+) => {
+  if (background && snapshotRequests) return false
   const backend = activeBackend.value
   const requestId = ++fetchRequestId
+  const owns = captureBackendOperation()
 
-  const { proxies, providers } = await driver().proxies.fetch()
-
-  if (requestId !== fetchRequestId || activeBackend.value !== backend) {
-    return
-  }
-
-  const sortIndex = proxies[GLOBAL]?.all ?? []
-  const allProviderProxies: Record<string, Proxy> = {}
-
-  for (const provider of providers) {
-    for (const proxy of provider.proxies) {
-      proxy['provider-name'] ||= provider.name
-      allProviderProxies[proxy.name] = proxy
+  snapshotRequests++
+  try {
+    let { proxies, providers } = await driver().proxies.fetch(refreshProviders)
+    if (!refreshProviders && owns() && requestId === fetchRequestId) {
+      const knownMembers = new Set(Object.keys(proxies))
+      for (const provider of providers)
+        for (const node of provider.proxies) knownMembers.add(node.name)
+      // A changed provider topology must not publish groups pointing at absent
+      // node records. Refresh the provider data immediately on this transition.
+      if (
+        Object.values(proxies).some((group) => group.all?.some((name) => !knownMembers.has(name)))
+      ) {
+        ;({ proxies, providers } = await driver().proxies.fetch(true))
+      }
     }
-  }
 
-  proxyMap.value = {
-    ...allProviderProxies,
-    ...proxies,
-  }
-  proxyGroupList.value = Object.values(proxies)
-    .filter((proxy) => proxy.all?.length && proxy.name !== GLOBAL)
-    .sort((prev, next) => {
-      const prevIndex = sortIndex.indexOf(prev.name)
-      const nextIndex = sortIndex.indexOf(next.name)
+    if (requestId !== fetchRequestId || activeBackend.value !== backend || !owns()) {
+      return false
+    }
 
-      if (prevIndex === -1 && nextIndex === -1) {
-        return 0
+    const sortIndex = proxies[GLOBAL]?.all ?? []
+    const allProviderProxies: Record<string, Proxy> = {}
+
+    for (const provider of providers) {
+      for (const proxy of provider.proxies) {
+        proxy['provider-name'] ||= provider.name
+        allProviderProxies[proxy.name] = proxy
       }
-      if (prevIndex === -1) {
-        return 1
+    }
+
+    proxyMap.value = {
+      ...allProviderProxies,
+      ...proxies,
+    }
+    proxyGroupList.value = Object.values(proxies)
+      .filter((proxy) => proxy.all?.length && proxy.name !== GLOBAL)
+      .sort((prev, next) => {
+        const prevIndex = sortIndex.indexOf(prev.name)
+        const nextIndex = sortIndex.indexOf(next.name)
+
+        if (prevIndex === -1 && nextIndex === -1) {
+          return 0
+        }
+        if (prevIndex === -1) {
+          return 1
+        }
+        if (nextIndex === -1) {
+          return -1
+        }
+        return prevIndex - nextIndex
+      })
+      .map((proxy) => proxy.name)
+
+    proxyProviederList.value = providers
+
+    let includesSmartGroup = false
+
+    Object.entries(proxyMap.value).forEach(([name, proxy]) => {
+      const iconReflect = iconReflectList.value.find((icon) => icon.name === name)
+
+      if (iconReflect) {
+        proxyMap.value[name].icon = iconReflect.icon
       }
-      if (nextIndex === -1) {
-        return -1
+      if (IPv6test.value && getIPv6FromExtra(proxy)) {
+        IPv6Map.value[name] = true
       }
-      return prevIndex - nextIndex
+
+      if (proxy.type.toLowerCase() === PROXY_TYPE.Smart) {
+        includesSmartGroup = true
+      }
     })
-    .map((proxy) => proxy.name)
 
-  proxyProviederList.value = providers
-
-  let includesSmartGroup = false
-
-  Object.entries(proxyMap.value).forEach(([name, proxy]) => {
-    const iconReflect = iconReflectList.value.find((icon) => icon.name === name)
-
-    if (iconReflect) {
-      proxyMap.value[name].icon = iconReflect.icon
+    if (includesSmartGroup) {
+      if (refreshSmartWeights) void initSmartWeights()
+    } else {
+      clearSmartWeights()
     }
-    if (IPv6test.value && getIPv6FromExtra(proxy)) {
-      IPv6Map.value[name] = true
-    }
-
-    if (proxy.type.toLowerCase() === PROXY_TYPE.Smart) {
-      includesSmartGroup = true
-    }
-  })
-
-  if (includesSmartGroup) {
-    if (refreshSmartWeights) initSmartWeights()
-  } else {
-    clearSmartWeights()
+    return true
+  } finally {
+    snapshotRequests--
   }
 }
 
-export const handlerProxySelect = async (proxyGroupName: string, proxyName: string) => {
+export const handlerProxySelect = async (
+  proxyGroupName: string,
+  proxyName: string,
+  pinSmart = false,
+) => {
+  const backend = activeBackend.value
+  const owns = captureBackendOperation()
   try {
-    const backend = activeBackend.value
-    const owns = captureBackendOperation()
-    const proxyGroup = proxyMap.value[proxyGroupName]
-    if (!backend || !proxyGroup) return
-
+    const group = proxyMap.value[proxyGroupName]
+    if (!backend || !group || !group.all?.includes(proxyName)) return
+    const type = group.type.toLowerCase() as PROXY_TYPE
     if (
-      [PROXY_TYPE.LoadBalance, PROXY_TYPE.Smart].includes(
-        proxyGroup.type.toLowerCase() as PROXY_TYPE,
-      )
-    ) {
+      type === PROXY_TYPE.LoadBalance ||
+      (type === PROXY_TYPE.Smart && (!pinSmart || !canPinProxyGroup(proxyGroupName)))
+    )
       return
-    }
+    if (group.selectable === false && type !== PROXY_TYPE.Smart) return
 
-    if (proxyGroup.now === proxyName) {
-      await fetchProxies()
-      const refreshedGroup = proxyMap.value[proxyGroupName]
-      if (!owns() || !refreshedGroup || refreshedGroup.now === proxyName) {
-        return
-      }
+    const selected = (current: Proxy) =>
+      canPinProxyGroup(proxyGroupName) ? current.fixed === proxyName : current.now === proxyName
+
+    if (selected(group)) {
+      await fetchProxies(false)
+      const refreshed = proxyMap.value[proxyGroupName]
+      if (!owns() || !refreshed || selected(refreshed)) return
     }
 
     await driver().proxies.select(proxyGroupName, proxyName)
     const currentGroup = proxyMap.value[proxyGroupName]
     if (!owns() || !currentGroup) return
-    currentGroup.now = proxyName
+    // For a pin-capable group wait for the authoritative fixed value; do
+    // not pretend an automatic Smart rank is the selected/pinned node.
+    if (!canPinProxyGroup(proxyGroupName)) currentGroup.now = proxyName
 
     if (automaticDisconnection.value) {
       activeConnections.value
         .filter((c) => connectionAccessor().chains(c).includes(proxyGroupName))
         .forEach((c) => disconnectById(c.id).catch(() => {}))
     }
-    await fetchProxies()
+    await fetchProxies(false)
   } catch (e) {
-    notifyRequestError(e)
+    if (owns()) notifyRequestError(e)
+  }
+}
+
+export const clearProxyGroupPin = async (name: string) => {
+  const owns = captureBackendOperation()
+  if (!canPinProxyGroup(name) || !proxyMap.value[name]?.fixed) return
+  try {
+    await driver().proxies.clearFixed(name)
+    if (owns()) await fetchProxies(false)
+  } catch (error) {
+    if (owns()) notifyRequestError(error)
   }
 }
 

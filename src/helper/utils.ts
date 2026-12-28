@@ -96,6 +96,18 @@ export const getUrlFromBackend = (end: {
 
 export const getBackendProbeUrl = (end: Omit<Backend, 'uuid'>) => getUrlFromBackend(end)
 
+// Same origin only identifies a dashboard served alongside a controller; it
+// does not identify ASClash (or any other manager). Ask rather than guessing.
+export const needsManagementChoice = (backend?: Omit<Backend, 'uuid'> | null) => {
+  if (!backend || backend.type !== 'clash' || backend.managedBy || backend.managementConfirmed)
+    return false
+  try {
+    return new URL(getUrlFromBackend(backend)).origin === window.location.origin
+  } catch {
+    return false
+  }
+}
+
 export const getLabelFromBackend = (end: Omit<Backend, 'uuid'>) => {
   return end.label || getHostFromBackend(end)
 }

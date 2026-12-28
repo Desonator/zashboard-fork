@@ -489,7 +489,8 @@ const showNoData = computed(
 const legendItems = computed(() => [
   { color: ENDPOINT_PALETTE.origin, label: t('earthRole_origin') },
   { color: ENDPOINT_PALETTE.destination, label: t('earthLegendProxied') },
-  { color: ENDPOINT_PALETTE.direct, label: t('direct') },
+  { color: ENDPOINT_PALETTE.direct, label: t('earthLegendCoreDirect') },
+  { color: ENDPOINT_PALETTE.unknown, label: t('earthLegendUnknown') },
 ])
 const tooltipStyle = computed<CSSProperties>(() => ({
   left: `${Math.min(window.innerWidth - 190, tooltipPosition.value.x + 12)}px`,

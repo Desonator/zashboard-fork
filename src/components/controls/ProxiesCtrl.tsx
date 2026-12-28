@@ -193,6 +193,9 @@ export default defineComponent({
       const latencyTestAll = can('latencyTest') && (
         <button
           class="btn btn-circle btn-sm"
+          data-testid="test-all-proxies"
+          aria-label={t('testAllProxyNodes')}
+          title={t('testAllProxyNodes')}
           onClick={handlerClickLatencyTestAll}
         >
           {isAllLatencyTesting.value ? (

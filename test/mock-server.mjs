@@ -17,6 +17,8 @@ const CORS = {
   'access-control-allow-methods': '*',
 }
 
+export const FIXTURE_TEST_URL = 'https://www.gstatic.com/generate_204'
+
 const buildFixture = ({ groups, nodes, connections, providers: providerCount }) => {
   const now = new Date().toISOString()
   const nodeNames = Array.from({ length: nodes }, (_, i) => `Node-${String(i).padStart(3, '0')} 🇭🇰`)
@@ -32,6 +34,12 @@ const buildFixture = ({ groups, nodes, connections, providers: providerCount }) 
       alive: i % 7 !== 0,
       // 每 7 个留一个不可用的,好覆盖「隐藏不可用节点」这类分支
       history: [{ time: now, delay: i % 7 === 0 ? 0 : 50 + (i % 400) }],
+      extra: {
+        [FIXTURE_TEST_URL]: {
+          alive: i % 7 !== 0,
+          history: [{ time: now, delay: i % 7 === 0 ? 0 : 50 + (i % 400) }],
+        },
+      },
       'provider-name': `provider-${i % providerCount}`,
     }
   })
@@ -43,6 +51,9 @@ const buildFixture = ({ groups, nodes, connections, providers: providerCount }) 
       name,
       // 混着来:面板测速模式只对 Selector 这类走「逐个测速」的分支
       type: i % 3 === 0 ? 'Selector' : 'URLTest',
+      testUrl: FIXTURE_TEST_URL,
+      expectedStatus: '204',
+      ...(i % 3 === 0 ? {} : { fixed: '' }),
       now: nodeNames[i % nodes],
       all: [...nodeNames, 'DIRECT', 'REJECT'],
       history: [{ time: now, delay: 80 + (i % 200) }],
@@ -69,6 +80,8 @@ const buildFixture = ({ groups, nodes, connections, providers: providerCount }) 
       name,
       type: 'Proxy',
       vehicleType: 'HTTP',
+      testUrl: FIXTURE_TEST_URL,
+      expectedStatus: '204',
       updatedAt: now,
       proxies: nodeNames.filter((_, index) => index % providerCount === i).map((n) => proxies[n]),
       subscriptionInfo: { Upload: 1e9, Download: 5e10, Total: 1e12, Expire: 1893456000 },
@@ -160,7 +173,11 @@ export const createMockServer = async ({
       const node = proxies[name]
 
       if (node.history.length) {
-        node.history = [{ time: new Date().toISOString(), delay: 100 + ((fetchCount * 7) % 300) }]
+        const history = [{ time: new Date().toISOString(), delay: 100 + ((fetchCount * 7) % 300) }]
+        node.history = history
+        node.alive = true
+        node.extra ??= {}
+        node.extra[FIXTURE_TEST_URL] = { alive: true, history }
       }
     }
   }
@@ -185,7 +202,7 @@ export const createMockServer = async ({
     })
 
   const server = createServer(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost')
+    const { pathname, searchParams } = new URL(req.url, 'http://localhost')
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS)
@@ -229,13 +246,33 @@ export const createMockServer = async ({
       return providerMatch ? decodeURIComponent(providerMatch[1]) : ''
     })()
 
+    const recordProbe = (name, url) => {
+      const node = proxies[name]
+      if (!node) return
+      const history = [{ time: new Date().toISOString(), delay: control.latencyValue }]
+      node.history = history
+      node.alive = control.latencyValue > 0
+      node.extra ??= {}
+      node.extra[url] = { alive: node.alive, history }
+    }
     if (testedProxyName && proxies[testedProxyName]) {
-      proxies[testedProxyName].history = [
-        { time: new Date().toISOString(), delay: control.latencyValue },
-      ]
+      return setTimeout(() => {
+        recordProbe(testedProxyName, searchParams.get('url') || FIXTURE_TEST_URL)
+        json(res, { delay: control.latencyValue })
+      }, control.latencyDelayMs)
     }
 
-    // 测速类端点(节点 / 组 / provider healthcheck)
+    const groupMatch = pathname.match(/^\/group\/([^/]+)\/delay$/)
+    if (groupMatch) {
+      const group = proxies[decodeURIComponent(groupMatch[1])]
+      if (group?.fixed) group.fixed = ''
+      const delays = {}
+      for (const name of group?.all ?? []) {
+        recordProbe(name, searchParams.get('url') || FIXTURE_TEST_URL)
+        delays[name] = control.latencyValue
+      }
+      return json(res, delays)
+    }
     if (pathname.endsWith('/delay') || pathname.includes('/healthcheck')) {
       return setTimeout(() => json(res, { delay: control.latencyValue }), control.latencyDelayMs)
     }
@@ -246,11 +283,17 @@ export const createMockServer = async ({
 
       if (proxies[groupName] && name) {
         proxies[groupName].now = name
+        if (typeof proxies[groupName].fixed === 'string') proxies[groupName].fixed = name
       }
 
       return json(res, {})
     }
 
+    if (pathname.startsWith('/proxies/') && req.method === 'DELETE') {
+      const group = proxies[decodeURIComponent(pathname.slice('/proxies/'.length))]
+      if (group?.fixed) group.fixed = ''
+      return json(res, {})
+    }
     return json(res, {})
   })
 
@@ -274,7 +317,7 @@ export const createMockServer = async ({
         `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
     )
 
-    const { pathname } = new URL(req.url, 'http://localhost')
+    const { pathname, searchParams } = new URL(req.url, 'http://localhost')
     streamPaths.set(socket, pathname)
     let tick = 0
     const timer = setInterval(() => {

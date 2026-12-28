@@ -1,4 +1,6 @@
 import { connectionAccessor } from '@/assembly/connections'
+import type { ConnectionEgress } from '@/helper/clash-egress'
+import { mergeConnectionEgress } from '@/helper/clash-egress'
 import type { Connection } from '@/types'
 import * as ipaddr from 'ipaddr.js'
 import type { EarthHostTraffic, EarthLocation, EarthLocationHint, EarthRoute } from './types'
@@ -12,7 +14,7 @@ interface RouteCandidate {
   download: number
   host: string
   downloaded: number
-  direct: boolean
+  egress: ConnectionEgress
 }
 
 const normalizeIP = (value: string) => {
@@ -64,7 +66,7 @@ const extractCandidates = (connections: readonly Connection[]): RouteCandidate[]
       download: Math.max(0, connection.downloadSpeed),
       host: rawHost || destination || '',
       downloaded: Math.max(0, accessor.download(connection)),
-      direct: accessor.isDirect(connection),
+      egress: accessor.egress(connection),
     })
   }
 
@@ -179,7 +181,7 @@ export const buildEarthRoutes = async (
     const existing = aggregated.get(key)
 
     if (existing) {
-      existing.direct &&= candidate.direct
+      existing.egress = mergeConnectionEgress(existing.egress, candidate.egress)
       existing.connections += 1
       existing.upload += candidate.upload
       existing.download += candidate.download
@@ -191,7 +193,7 @@ export const buildEarthRoutes = async (
       aggregated.set(key, {
         key,
         path,
-        direct: candidate.direct,
+        egress: candidate.egress,
         connections: 1,
         upload: candidate.upload,
         download: candidate.download,

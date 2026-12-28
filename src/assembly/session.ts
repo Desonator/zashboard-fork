@@ -11,7 +11,13 @@ import { fetchDaeRuntime } from './dae'
 import { driver } from './driver'
 import { initLogs, stopLogs } from './logs'
 import { initSatistic, stopSatistic } from './overview'
-import { fetchProxies, proxyGroupList, proxyMap, proxyProviederList } from './proxies'
+import {
+  clearSmartWeights,
+  fetchProxies,
+  proxyGroupList,
+  proxyMap,
+  proxyProviederList,
+} from './proxies'
 import { fetchRules, ruleProviderList, rules } from './rules'
 import {
   backendProbe,
@@ -19,6 +25,7 @@ import {
   resetBackendProbe,
   setClashVersion,
   trackCoreProbe,
+  version,
 } from './version'
 
 const EVENT_DEBOUNCE = 400
@@ -82,6 +89,10 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
 
   const fail = (message: string, reason: 'unreachable' | 'unauthorized' = 'unreachable') => {
     if (!ownsSession()) return
+    if (ready || backendProbe.value?.status !== 'failed') {
+      nextBackendLinkEpoch()
+      clearSmartWeights()
+    }
     ready = false
     stopStreams()
     backendProbe.value = {
@@ -136,8 +147,17 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
         return
       }
 
+      const versionChanged = version.value !== (result.version ?? '')
+      if (versionChanged && ready) {
+        // A core can be replaced at the same endpoint between heartbeats.
+        // Invalidate queued requests and cached capabilities before new snapshots.
+        ready = false
+        nextBackendLinkEpoch()
+        clearSmartWeights()
+        stopStreams()
+      }
+      if (versionChanged || !ready) setClashVersion(result.version ?? '')
       if (!ready) {
-        setClashVersion(result.version ?? '')
         await refreshSnapshot()
         if (!ownsSession() || stop.signal.aborted) return
         startStreams(disconnected)

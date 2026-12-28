@@ -6,6 +6,7 @@
           <span class="text-base-content">{{ proxyProvider.name }}</span>
           <span
             class="text-base-content/40 min-w-0 flex-1 truncate text-[11px] tracking-wider uppercase tabular-nums"
+            :title="t('healthCountTip')"
             @mouseenter="showProviderHealthTip"
           >
             {{ proxyProvider.vehicleType }} · {{ proxiesCount }}
@@ -63,10 +64,16 @@
       </div>
     </template>
     <template v-slot:preview>
-      <ProxyPreview :nodes="renderProxies" />
+      <ProxyPreview
+        :nodes="renderProxies"
+        :provider-name="name"
+      />
     </template>
     <template v-slot:content>
-      <ProxiesContent :render-proxies="renderProxies" />
+      <ProxiesContent
+        :render-proxies="renderProxies"
+        :provider-name="name"
+      />
     </template>
   </CollapseCard>
 </template>
@@ -79,7 +86,7 @@ import { useBounceOnVisible } from '@/composables/use-bounce-on-visible'
 import { useRenderProxyList } from '@/composables/use-render-proxy-list'
 import { notifyRequestError } from '@/helper/request-error'
 import { fromNow, prettyBytesHelper } from '@/helper/utils'
-import { fetchProxies } from '@/assembly/proxies'
+import { fetchProxies, getProxyHealth } from '@/assembly/proxies'
 import { proxyProviederList } from '@/assembly/proxies'
 import { ArrowPathIcon, BoltIcon } from '@heroicons/vue/24/outline'
 import dayjs from 'dayjs'
@@ -99,19 +106,19 @@ const proxyProvider = computed(() =>
   proxyProviederList.value.find((group) => group.name === props.name)!,
 )
 const allProxies = computed(() => proxyProvider.value.proxies.map((node) => node.name) ?? [])
-const { renderProxies, proxiesCount } = useRenderProxyList(allProxies)
+const { renderProxies, proxiesCount } = useRenderProxyList(allProxies, undefined, props.name)
 const { t } = useI18n()
 const { showTip } = useTooltip()
 
 const providerHealthTitle = computed(() => {
-  const knownHealth = proxyProvider.value.proxies.filter(
-    (proxy) => typeof proxy.alive === 'boolean',
-  )
+  const knownHealth = proxyProvider.value.proxies
+    .map((proxy) => getProxyHealth(proxy.name, undefined, props.name).alive)
+    .filter((alive) => typeof alive === 'boolean')
 
   if (!knownHealth.length) return ''
 
   return t('providerHealthSummary', {
-    available: knownHealth.filter((proxy) => proxy.alive).length,
+    available: knownHealth.filter(Boolean).length,
     total: knownHealth.length,
   })
 })

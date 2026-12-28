@@ -65,17 +65,33 @@
       />
     </div>
 
-    <label
+    <div
       v-if="!isDae"
-      class="flex items-center gap-2 text-sm"
+      class="flex flex-col gap-2"
     >
-      <input
-        v-model="asclashManaged"
-        type="checkbox"
-        class="toggle toggle-sm"
-      />
-      {{ $t('asclashManaged') }}
-    </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input
+          v-model="asclashManaged"
+          type="checkbox"
+          class="toggle toggle-sm"
+        />
+        {{ $t('asclashManaged') }}
+      </label>
+      <p class="text-base-content/60 text-xs">{{ $t('asclashManagedChoiceHint') }}</p>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ $t('coreSource') }}
+        <SelectInput
+          class="select select-sm w-full"
+          v-model="coreSource"
+          :options="[
+            { value: 'auto', label: $t('coreSourceAuto') },
+            { value: 'mihomo', label: 'Mihomo' },
+            { value: 'prizrak', label: 'Prizrak-Core' },
+          ]"
+        />
+      </label>
+      <p class="text-base-content/60 text-xs">{{ $t('coreSourceHint') }}</p>
+    </div>
 
     <div
       v-if="isPasswordMode"
@@ -129,6 +145,15 @@ const asclashManaged = computed({
   set: (value: boolean) => {
     if (value) model.value.managedBy = 'asclash'
     else delete model.value.managedBy
+    model.value.managementConfirmed = true
+  },
+})
+
+const coreSource = computed({
+  get: () => model.value.coreSource ?? 'auto',
+  set: (value: string) => {
+    if (value === 'mihomo' || value === 'prizrak') model.value.coreSource = value
+    else delete model.value.coreSource
   },
 })
 
@@ -182,6 +207,10 @@ watchDebounced(
 
 const setBackendType = (type: BackendType) => {
   model.value = { ...model.value, type }
-  if (type !== 'clash') delete model.value.managedBy
+  if (type !== 'clash') {
+    delete model.value.managedBy
+    delete model.value.managementConfirmed
+    delete model.value.coreSource
+  }
 }
 </script>

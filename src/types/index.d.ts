@@ -14,6 +14,8 @@ export type Backend = {
   uuid: string
   label?: string
   managedBy?: 'asclash'
+  managementConfirmed?: true
+  coreSource?: 'mihomo' | 'prizrak'
   disableUpgradeCore?: boolean
   disableTunMode?: boolean
 }
@@ -90,6 +92,7 @@ export type ProxyProvider = {
   name: string
   proxies: Proxy[]
   testUrl: string
+  expectedStatus?: string | number
   updatedAt: string
   vehicleType: string
 }
@@ -178,7 +181,9 @@ export type DNSQuery = {
   RA: boolean
   RD: boolean
   TC: boolean
-  status: number
+  // Clash-compatible API uses Status; the DAE adapter exposes status.
+  Status?: number
+  status?: number
   Question: {
     Name: string
     Qtype: number

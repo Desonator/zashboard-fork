@@ -14,6 +14,7 @@ const GAP = 8
 
 const props = defineProps<{
   name?: string
+  providerName?: string
   now?: string
   renderProxies: string[]
 }>()
@@ -266,6 +267,7 @@ onBeforeUnmount(cancelCorrect)
           :key="node"
           :name="node"
           :group-name="name"
+          :provider-name="providerName"
           :active="node === now"
           @click.stop="name && handlerProxySelect(name, node)"
         />

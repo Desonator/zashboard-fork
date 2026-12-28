@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+* Explicit per-backend ASClash management choice; distinguish confirmed core identity from a user-declared source.
+* Respect expected-status and test-URL health, distinguish Prizrak sampling eligibility from the last probe, deduplicate manual latency tests and preserve fixed selections.
+* Refresh Smart weights and provider data at bounded cadences, with per-group errors and bounded browser history.
+* Clarify API DNS diagnostics and prevent stale results; distinguish direct, proxied and unknown egress without assuming UDP/443 is QUIC.
+* Add compatibility regressions for the packaged panel.
+
 ## [3.30.34](https://github.com/Desonator/zashboard-fork/compare/v3.30.33...v3.30.34) (2026-12-28)
 
 ### Bug fixes

@@ -7,6 +7,12 @@
       class="text-base-content/75 flex shrink-0 items-center gap-1.5 px-1.5 py-1 text-xs font-medium"
     >
       {{ t('smartStatusBar') }}
+      <span
+        v-if="smartStatusMessage"
+        class="text-warning"
+        :title="t(smartStatusMessage)"
+        >⚠</span
+      >
       <span class="bg-base-200 text-base-content/85 rounded-full px-1.5 py-0.5 tabular-nums">
         {{ smartNodes.length }}
       </span>
@@ -64,7 +70,13 @@
 </template>
 
 <script setup lang="ts">
-import { getLatencyByName, proxyMap, smartWeightsMap, smartWeightsStatus } from '@/assembly/proxies'
+import {
+  getLatencyByName,
+  proxyMap,
+  smartWeightsMap,
+  smartWeightsStatus,
+  smartWeightUpdatedAt,
+} from '@/assembly/proxies'
 import { useTooltip } from '@/composables/use-tooltip'
 import { getColorForLatency } from '@/helper'
 import type { NodeRank } from '@/types'
@@ -189,6 +201,13 @@ const showNodeDetails = (event: PointerEvent, node: SmartStatusNode) => {
   for (const line of [
     node.groupName,
     node.name,
+    ...(smartWeightUpdatedAt.value[node.groupName]
+      ? [
+          t('smartWeightsUpdated', {
+            time: new Date(smartWeightUpdatedAt.value[node.groupName]).toLocaleTimeString(),
+          }),
+        ]
+      : []),
     `${t(node.rank)} · ${formatWeight(node.weight)}`,
     node.latency > 0 ? `${node.latency} ms` : t('noData'),
   ]) {

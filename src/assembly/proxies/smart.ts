@@ -1,18 +1,32 @@
 import { SmartWeightsUnsupportedError } from '@/api/clash'
 import { driver } from '@/assembly/driver'
+import { PROXY_TYPE } from '@/constant'
+import { captureBackendOperation } from '@/helper/backend-operation'
+import { backendLinkEpoch } from '@/store/backend-link'
 import { activeBackend, activeUuid } from '@/store/setup'
 import type { NodeRank } from '@/types'
 import { ref, watch } from 'vue'
+import { proxyMap } from './state'
 
 export const smartWeightsMap = ref<Record<string, Record<string, NodeRank>>>({})
 export const smartOrderMap = ref<Record<string, Record<string, number>>>({})
 let smartWeightsRequestId = 0
+let inFlight: { epoch: number; request: Promise<void> } | undefined
+export const smartWeightGroupStatus = ref<
+  Record<string, 'ready' | 'empty' | 'unsupported' | 'unavailable'>
+>({})
+export const smartWeightUpdatedAt = ref<Record<string, number>>({})
+export const smartWeightsLastAttempt = ref(0)
 export const smartWeightsStatus = ref<'idle' | 'ready' | 'empty' | 'unsupported' | 'unavailable'>(
   'idle',
 )
 
 export const clearSmartWeights = () => {
   smartWeightsRequestId++
+  inFlight = undefined
+  smartWeightsLastAttempt.value = 0
+  smartWeightGroupStatus.value = {}
+  smartWeightUpdatedAt.value = {}
   smartWeightsStatus.value = 'idle'
   smartWeightsMap.value = {}
   smartOrderMap.value = {}
@@ -116,6 +130,13 @@ const recordSmartWeightHistory = (weights: Record<string, NodeRank[]>) => {
     .filter((entry) => time - entry.time <= SMART_WEIGHT_HISTORY_MAX_AGE)
     .slice(-SMART_WEIGHT_HISTORY_MAX_ENTRIES)
 
+  // Bound the deduplication index as well as the stored history.
+  lastWeightByNode = new Map(
+    smartWeightHistory.value.map((entry) => [
+      historyNodeKey(entry.groupName, entry.nodeName),
+      entry,
+    ]),
+  )
   try {
     localStorage.setItem(
       `${SMART_WEIGHT_HISTORY_PREFIX}${historyBackendId}`,
@@ -144,36 +165,78 @@ const restructWeights = (proxyName: string, weights: NodeRank[]) => {
   smartOrderMap.value[proxyName] = smartOrder
 }
 
-export const initSmartWeights = async () => {
-  const backend = activeBackend.value
-  if (!backend) return
-  const requestId = ++smartWeightsRequestId
-  let smartWeights: Record<string, NodeRank[]> | null = null
-  let status: typeof smartWeightsStatus.value = 'empty'
+const validRank = (weight: NodeRank) =>
+  !!weight &&
+  typeof weight.Name === 'string' &&
+  typeof weight.Rank === 'string' &&
+  Number.isFinite(weight.Weight)
 
+const refreshSmartWeights = async (requestId: number) => {
+  const owns = captureBackendOperation()
+  const groups = Object.values(proxyMap.value)
+    .filter((proxy) => proxy.type?.toLowerCase() === PROXY_TYPE.Smart)
+    .map((proxy) => proxy.name)
+  if (!groups.length) return
+  let weights: Record<string, NodeRank[]> | null = null
+  let status: 'unsupported' | 'unavailable' = 'unavailable'
   try {
-    smartWeights = await driver().proxies.fetchSmartWeights()
+    weights = await driver().proxies.fetchSmartWeights()
   } catch (error) {
     status = error instanceof SmartWeightsUnsupportedError ? 'unsupported' : 'unavailable'
   }
+  if (requestId !== smartWeightsRequestId || !owns()) return
 
-  if (requestId !== smartWeightsRequestId || activeBackend.value !== backend) return
-
-  clearSmartWeights()
-
-  if (!smartWeights) {
-    smartWeightsStatus.value = status
-    return
+  // A failed group must not continue showing old rankings as if current.
+  smartWeightsMap.value = {}
+  smartOrderMap.value = {}
+  const groupStatus: typeof smartWeightGroupStatus.value = {}
+  const updatedAt: typeof smartWeightUpdatedAt.value = {}
+  const history: Record<string, NodeRank[]> = {}
+  for (const group of groups) {
+    if (proxyMap.value[group]?.type?.toLowerCase() !== PROXY_TYPE.Smart) continue
+    const groupWeights = weights && Object.hasOwn(weights, group) ? weights[group] : undefined
+    if (!Array.isArray(groupWeights) || !groupWeights.every(validRank)) {
+      groupStatus[group] = status
+      continue
+    }
+    groupStatus[group] = groupWeights.length ? 'ready' : 'empty'
+    updatedAt[group] = Date.now()
+    const members = new Set(proxyMap.value[group]?.all ?? [])
+    const current = groupWeights.filter((weight) => members.has(weight.Name))
+    if (current.length) restructWeights(group, current)
+    history[group] = current
   }
-  smartWeightsStatus.value = Object.values(smartWeights).some((weights) => weights?.length)
-    ? 'ready'
-    : 'empty'
+  smartWeightGroupStatus.value = groupStatus
+  smartWeightUpdatedAt.value = updatedAt
+  const states = Object.values(groupStatus)
+  smartWeightsStatus.value = states.includes('unavailable')
+    ? 'unavailable'
+    : states.includes('unsupported')
+      ? 'unsupported'
+      : states.includes('ready')
+        ? 'ready'
+        : 'empty'
+  recordSmartWeightHistory(history)
+}
 
-  for (const [group, weights] of Object.entries(smartWeights)) {
-    if (!weights?.length) continue
-
-    restructWeights(group, weights)
+// One in-flight request per current backend session with a minimum cadence for
+// automatic calls. Explicit refresh callers can use force after a user action.
+export const initSmartWeights = (force = false): Promise<void> => {
+  if (!activeBackend.value) return Promise.resolve()
+  const epoch = backendLinkEpoch
+  if (inFlight?.epoch === epoch) return inFlight.request
+  if (
+    !force &&
+    smartWeightsLastAttempt.value &&
+    Date.now() - smartWeightsLastAttempt.value < 30_000
+  ) {
+    return Promise.resolve()
   }
-
-  recordSmartWeightHistory(smartWeights)
+  const requestId = ++smartWeightsRequestId
+  smartWeightsLastAttempt.value = Date.now()
+  const request = refreshSmartWeights(requestId).finally(() => {
+    if (inFlight?.request === request) inFlight = undefined
+  })
+  inFlight = { epoch, request }
+  return request
 }

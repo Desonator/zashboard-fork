@@ -10,7 +10,7 @@
       class="text-base-content/40 flex min-w-0 items-center gap-2 truncate text-[11px]"
       :class="proxyGroup.icon && 'pr-12'"
     >
-      <span class="shrink-0 tracking-wider whitespace-nowrap uppercase tabular-nums">
+      <span class="shrink-0 tracking-wider whitespace-nowrap uppercase tabular-nums" :title="t('healthCountTip')">
         {{ proxyGroup.type }} · {{ proxiesCount }}
       </span>
       <ProxyGroupFilter

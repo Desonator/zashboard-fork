@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import './assembly/session'
 import './store/conn-history'
-import { isAsclashManaged } from '@/assembly/backend'
+import { isAsclashManaged, managementChoicePending } from '@/assembly/backend'
 import { computed, onMounted, ref, type Ref, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import BackendConnectionError from './components/common/BackendConnectionError.vue'
+import BackendManagementChoice from './components/settings/backend/BackendManagementChoice.vue'
 import BackendSwitchToast from './components/common/BackendSwitchToast.vue'
 import BackendManager from './components/settings/backend/BackendManager.vue'
 import DaeConfigModal from './components/settings/backend/DaeConfigModal.vue'
@@ -26,7 +27,12 @@ import { initNotification } from './helper/notification'
 import { getBackendFromUrl, scrubManagedLaunchSecret } from './helper/utils'
 import router from './router'
 import { emoji, font, theme } from './store/settings'
-import { backendList, setActiveBackend, setPendingManagedBackend } from './store/setup'
+import {
+  activeBackend,
+  backendList,
+  setActiveBackend,
+  setPendingManagedBackend,
+} from './store/setup'
 import type { Backend } from './types'
 
 const app = ref<HTMLElement>()
@@ -101,6 +107,7 @@ const autoSwitchToURLBackendIfExists = () => {
     )
     if (saved) {
       saved.managedBy = 'asclash'
+      saved.managementConfirmed = true
       setActiveBackend(saved.uuid)
       void router.replace({ name: ROUTE_NAME.proxies })
     } else {
@@ -127,7 +134,7 @@ onMounted(async () => {
     await importSettingsFromUrl()
   }
 
-  if (autoSyncSettings.value && !isAsclashManaged.value) {
+  if (autoSyncSettings.value && !isAsclashManaged.value && !managementChoicePending.value) {
     try {
       await syncSettingsFromCore()
     } catch (e) {
@@ -135,6 +142,23 @@ onMounted(async () => {
     }
   }
 })
+
+const confirmManagement = async (managed: boolean) => {
+  const backend = activeBackend.value
+  if (!backend || !managementChoicePending.value) return
+
+  // No request is sent to the core by changing the profile's management mode.
+  if (managed) backend.managedBy = 'asclash'
+  backend.managementConfirmed = true
+
+  if (!managed && autoSyncSettings.value) {
+    try {
+      await syncSettingsFromCore()
+    } catch (error) {
+      console.error('Failed to sync settings after confirming management:', error)
+    }
+  }
+}
 
 useAppearanceVars()
 useKeyboard()
@@ -155,7 +179,11 @@ useKeyboard()
       aria-hidden="true"
       class="status-bar-tint"
     />
-    <RouterView />
+    <BackendManagementChoice
+      v-if="managementChoicePending"
+      @choose="confirmManagement"
+    />
+    <RouterView v-else />
     <BackendSwitchToast />
     <BackendConnectionError />
     <BackendManager />

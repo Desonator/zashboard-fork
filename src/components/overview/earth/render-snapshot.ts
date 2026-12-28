@@ -1,3 +1,4 @@
+import { mergeConnectionEgress } from '@/helper/clash-egress'
 import * as THREE from 'three/webgpu'
 import type { EarthRenderEndpoint, EarthRenderSnapshot } from './renderer-types'
 import type { EarthHostTraffic, EarthRoute } from './types'
@@ -19,7 +20,7 @@ export const createEarthRenderSnapshot = (incomingRoutes: readonly EarthRoute[])
     .map(cloneRoute)
     .sort((left, right) => left.key.localeCompare(right.key))
   const signature = routes
-    .map(({ direct, key }) => `${key}:${direct ? 'direct' : 'proxy'}`)
+    .map(({ egress, key }) => `${key}:${egress}`)
     .sort()
     .join('|')
   const endpoints = new Map<string, EarthRenderEndpoint>()
@@ -30,7 +31,7 @@ export const createEarthRenderSnapshot = (incomingRoutes: readonly EarthRoute[])
       const existing = endpoints.get(key)
 
       if (existing) {
-        existing.direct &&= route.direct
+        existing.egress = mergeConnectionEgress(existing.egress, route.egress)
         existing.connections += route.connections
         if (point.role === 'destination') {
           existing.topHosts = mergeTopHosts(existing.topHosts, route.topHosts)
@@ -38,7 +39,7 @@ export const createEarthRenderSnapshot = (incomingRoutes: readonly EarthRoute[])
       } else {
         endpoints.set(key, {
           key,
-          direct: route.direct,
+          egress: route.egress,
           city: point.city,
           country: point.country,
           role: point.role,

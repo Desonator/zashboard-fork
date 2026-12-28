@@ -9,7 +9,7 @@
         v-for="node in nodesLatency"
         :key="node.name"
         class="flex size-3 items-center justify-center rounded-sm transition hover:scale-110"
-        :class="getBgColor(node.latency)"
+        :class="getBgColor(node.latency, node.alive, node.state)"
         ref="dotsRef"
         @mouseenter="(e) => makeTippy(e, node)"
         @click.stop="$emit('nodeclick', node.name)"
@@ -43,6 +43,16 @@
         }"
       />
       <div
+        class="bg-warning/70"
+        :title="t('healthLastFailed')"
+        :style="{ width: getPreviewWidth(latencyCounts.sampleFailed) }"
+      />
+      <div
+        class="bg-error/70"
+        :title="t('healthIneligible')"
+        :style="{ width: getPreviewWidth(latencyCounts.unavailable) }"
+      />
+      <div
         :class="getBgColor(NOT_CONNECTED)"
         :style="{
           width: getPreviewWidth(latencyCounts.notConnected),
@@ -56,16 +66,19 @@
 import { NOT_CONNECTED, PROXY_PREVIEW_TYPE } from '@/constant'
 import { getColorForLatency } from '@/helper'
 import { useTooltip } from '@/composables/use-tooltip'
-import { latencyMapOf } from '@/assembly/proxies'
+import { getProxyHealth } from '@/assembly/proxies'
 import { lowLatency, mediumLatency, proxyPreviewType } from '@/store/settings'
 import { useElementSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   nodes: string[]
   now?: string
   groupName?: string
+  providerName?: string
 }>()
+const { t } = useI18n()
 
 const { showTip } = useTooltip()
 const previewRef = ref<HTMLElement | null>(null)
@@ -75,7 +88,10 @@ const widthEnough = computed(() => {
   return width.value > 16 * props.nodes.length
 })
 
-const makeTippy = (e: Event, node: { name: string; latency: number }) => {
+const makeTippy = (
+  e: Event,
+  node: { name: string; latency: number; alive?: boolean; state: string },
+) => {
   const tag = document.createElement('div')
   const name = document.createElement('div')
 
@@ -90,6 +106,11 @@ const makeTippy = (e: Event, node: { name: string; latency: number }) => {
     tag.append(latency)
   }
 
+  const status = document.createElement('span')
+  status.textContent = t(
+    node.alive === undefined ? 'healthUnknown' : node.alive ? 'healthEligible' : 'healthIneligible',
+  )
+  tag.append(status)
   tag.classList.add('flex', 'items-center', 'gap-2')
   showTip(e, tag)
 }
@@ -109,45 +130,33 @@ const showDots = computed(() => {
   )
 })
 
-const latencyMap = latencyMapOf(() => props.groupName)
-const latencyList = computed(() =>
-  props.nodes.map((name) => latencyMap.value.get(name) ?? NOT_CONNECTED),
+const healthList = computed(() =>
+  props.nodes.map((name) => ({
+    name,
+    ...getProxyHealth(name, props.groupName, props.providerName),
+  })),
 )
 
-const nodesLatency = computed(() => {
-  if (!showDots.value) {
-    return []
-  }
-
-  return props.nodes.map((name, index) => ({ name, latency: latencyList.value[index] }))
-})
-const getBgColor = (latency: number) => {
-  if (latency === NOT_CONNECTED) {
-    return 'bg-base-content/60'
-  } else if (latency < lowLatency.value) {
-    return 'bg-low-latency'
-  } else if (latency < mediumLatency.value) {
-    return 'bg-medium-latency'
-  } else {
-    return 'bg-high-latency'
-  }
+const nodesLatency = computed(() => (showDots.value ? healthList.value : []))
+const getBgColor = (latency: number, alive?: boolean, state?: string) => {
+  if (alive === false) return 'bg-error/70'
+  if (state === 'failed' && alive === true) return 'bg-warning/70'
+  if (latency === NOT_CONNECTED) return 'bg-base-content/60'
+  if (latency < lowLatency.value) return 'bg-low-latency'
+  if (latency < mediumLatency.value) return 'bg-medium-latency'
+  return 'bg-high-latency'
 }
 
 const latencyCounts = computed(() => {
-  const counts = { good: 0, medium: 0, bad: 0, notConnected: 0 }
-
-  for (const latency of latencyList.value) {
-    if (latency === NOT_CONNECTED) {
-      counts.notConnected++
-    } else if (latency < lowLatency.value) {
-      counts.good++
-    } else if (latency < mediumLatency.value) {
-      counts.medium++
-    } else {
-      counts.bad++
-    }
+  const counts = { good: 0, medium: 0, bad: 0, notConnected: 0, sampleFailed: 0, unavailable: 0 }
+  for (const { latency, alive, state } of healthList.value) {
+    if (alive === false) counts.unavailable++
+    else if (state === 'failed' && alive === true) counts.sampleFailed++
+    else if (latency === NOT_CONNECTED) counts.notConnected++
+    else if (latency < lowLatency.value) counts.good++
+    else if (latency < mediumLatency.value) counts.medium++
+    else counts.bad++
   }
-
   return counts
 })
 </script>

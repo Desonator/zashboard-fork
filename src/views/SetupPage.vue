@@ -65,7 +65,12 @@ import { syncSettingsFromCore } from '@/helper/auto-import-settings'
 import { useBackendReachability } from '@/composables/use-backend-reachability'
 import { describeProbeFailure } from '@/helper/connectivity'
 import { showNotification } from '@/helper/notification'
-import { getBackendFromUrl, getBackendProbeUrl, getOriginBackend } from '@/helper/utils'
+import {
+  getBackendFromUrl,
+  getBackendProbeUrl,
+  getOriginBackend,
+  needsManagementChoice,
+} from '@/helper/utils'
 import router from '@/router'
 import {
   addBackend,
@@ -105,7 +110,7 @@ const login = async (backend: SetupForm) => {
   addBackend(backend)
   await router.push({ name: ROUTE_NAME.proxies })
 
-  if (backend.managedBy === 'asclash') return
+  if (backend.managedBy === 'asclash' || needsManagementChoice(backend)) return
 
   try {
     await syncSettingsFromCore()

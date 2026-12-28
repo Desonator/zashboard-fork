@@ -1,3 +1,4 @@
+import type { ConnectionEgress } from '@/helper/clash-egress'
 import type { ProbeResult } from '@/helper/connectivity'
 import type {
   Backend,
@@ -88,7 +89,7 @@ export interface ConnectionAccessor {
   inboundUser(connection: Connection): string
   sniffHost(connection: Connection): string
   remoteAddress(connection: Connection): string
-  isDirect(connection: Connection): boolean
+  egress(connection: Connection): ConnectionEgress
   smartBlock(connection: Connection): string | undefined
 }
 
@@ -120,12 +121,23 @@ export interface EventsDriver {
 }
 
 export interface ProxiesDriver {
-  fetch(): Promise<ProxiesPayload>
+  fetch(refreshProviders?: boolean): Promise<ProxiesPayload>
   select(group: string, name: string): Promise<void>
   clearFixed(group: string): Promise<void>
-  testNode(name: string, url: string, timeout: number): Promise<number>
-  testProviderNode(provider: string, name: string, url: string, timeout: number): Promise<number>
-  testGroup(group: string, url: string, timeout: number): Promise<Record<string, number>>
+  testNode(name: string, url: string, timeout: number, expected?: string): Promise<number>
+  testProviderNode(
+    provider: string,
+    name: string,
+    url: string,
+    timeout: number,
+    expected?: string,
+  ): Promise<number>
+  testGroup(
+    group: string,
+    url: string,
+    timeout: number,
+    expected?: string,
+  ): Promise<Record<string, number>>
   updateProvider(name: string): Promise<void>
   healthCheckProvider(name: string): Promise<void>
   fetchSmartWeights(): Promise<Record<string, NodeRank[]>>

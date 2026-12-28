@@ -39,11 +39,13 @@ import {
   upgradeCoreAPI,
   upgradeUIAPI,
 } from '@/api/clash'
-import { proxyMap } from '@/assembly/proxies/state'
+import { proxyMap, proxyProviederList } from '@/assembly/proxies/state'
 import { PROXY_TYPE } from '@/constant'
+import { captureBackendOperation } from '@/helper/backend-operation'
+import { classifyClashEgress } from '@/helper/clash-egress'
+import { backendLinkEpoch } from '@/store/backend-link'
 import { activeBackend } from '@/store/setup'
 import type { Backend, ClashConnectionRawMessage, Connection, Log, NodeRank } from '@/types'
-import { head } from 'lodash'
 import pLimit from 'p-limit'
 import { shallowRef, watch } from 'vue'
 import type {
@@ -59,21 +61,14 @@ const done = (request: Promise<unknown>): Promise<void> => request.then(() => un
 
 const asClash = (connection: Connection) => connection as ClashConnectionRawMessage
 
-const getNetwork = (c: ClashConnectionRawMessage) => {
-  const { destinationPort, sniffHost, network } = c.metadata
-
-  if ((destinationPort === '443' || sniffHost) && network === 'udp') {
-    return 'quic'
-  }
-
-  return network
-}
+// The API reports a transport network; UDP/443 and sniffed names alone do
+// not establish QUIC. Preserve the reported protocol.
+const getNetwork = (c: ClashConnectionRawMessage) => c.metadata.network
 
 const getHostname = (c: ClashConnectionRawMessage) =>
   c.metadata.host || c.metadata.sniffHost || c.metadata.destinationIP
 
-const getFinalProxyType = (c: ClashConnectionRawMessage) =>
-  proxyMap.value[head(c.chains) || '']?.type.toLowerCase()
+const getEgress = (c: ClashConnectionRawMessage) => classifyClashEgress(c.chains, proxyMap.value)
 
 const accessor: ConnectionAccessor = {
   chains: (connection) => asClash(connection).chains,
@@ -112,7 +107,7 @@ const accessor: ConnectionAccessor = {
   destination: (connection) => {
     const clash = asClash(connection)
 
-    if (getFinalProxyType(clash) === PROXY_TYPE.Direct && clash.metadata.remoteDestination) {
+    if (getEgress(clash) === 'direct' && clash.metadata.remoteDestination) {
       return clash.metadata.remoteDestination
     }
 
@@ -125,7 +120,7 @@ const accessor: ConnectionAccessor = {
   },
   sniffHost: (connection) => asClash(connection).metadata.sniffHost,
   remoteAddress: (connection) => asClash(connection).metadata.remoteDestination,
-  isDirect: (connection) => getFinalProxyType(asClash(connection)) === PROXY_TYPE.Direct,
+  egress: (connection) => getEgress(asClash(connection)),
   smartBlock: (connection) => asClash(connection).metadata.smartBlock,
 }
 
@@ -170,35 +165,62 @@ const readOptionalClashApi = async <T>(read: Promise<T>) => {
   }
 }
 
-const withoutBulkSmartWeights = new WeakSet<Backend>()
+// Retry the optional bulk endpoint periodically, including after a core change
+// or reconnect on the same saved profile. Never infer supported APIs from version.
+const missingBulkUntil = new WeakMap<Backend, { epoch: number; until: number }>()
 const smartWeightLimit = pLimit(3)
 
 const fetchCompatibleSmartWeights = async (): Promise<Record<string, NodeRank[]>> => {
   const backend = activeBackend.value
   if (!backend) return {}
-
-  if (!withoutBulkSmartWeights.has(backend)) {
-    const bulk = await readOptionalClashApi(fetchSmartWeightsAPI())
-    if (bulk) return bulk.data.weights ?? {}
-    withoutBulkSmartWeights.add(backend)
-  }
-
+  const owns = captureBackendOperation()
+  const epoch = backendLinkEpoch
   const groups = Object.values(proxyMap.value)
     .filter((proxy) => proxy.type?.toLowerCase() === PROXY_TYPE.Smart)
     .map((proxy) => proxy.name)
-  const weights = await Promise.all(
-    groups.map(async (group) => {
-      return smartWeightLimit(async () => {
-        if (activeBackend.value !== backend) return undefined
+  if (!groups.length) return {}
+
+  const missing = missingBulkUntil.get(backend)
+  if (!missing || missing.epoch !== epoch || missing.until <= Date.now()) {
+    const bulk = await readOptionalClashApi(fetchSmartWeightsAPI())
+    if (!owns()) return {}
+    if (bulk) {
+      missingBulkUntil.delete(backend)
+      return Object.fromEntries(
+        Object.entries(bulk.data.weights ?? {})
+          .filter(
+            ([group, weights]) =>
+              !(group in (bulk.data.errors ?? {})) && (weights === null || Array.isArray(weights)),
+          )
+          .map(([group, weights]) => [group, weights ?? []]),
+      )
+    }
+    missingBulkUntil.set(backend, { epoch, until: Date.now() + 120_000 })
+  }
+
+  // Do not let a broken optional API occupy requests forever on a small router.
+  const deadline = Date.now() + 15_000
+  const results = await Promise.allSettled(
+    groups.map((group) =>
+      smartWeightLimit(async () => {
+        if (!owns() || Date.now() >= deadline) throw new Error('Smart weight refresh expired')
         const result = await readOptionalClashApi(fetchOneSmartGroupWeightsAPI(group))
-        return result ? ([group, result.data.weights ?? []] as const) : undefined
-      })
-    }),
+        if (!result) return undefined
+        if (result.data.weights !== null && !Array.isArray(result.data.weights)) {
+          throw new Error('Malformed Smart weights')
+        }
+        return [group, result.data.weights ?? []] as const
+      }),
+    ),
   )
-  const available = weights.filter((entry) => entry !== undefined)
-  if (groups.length && !available.length && activeBackend.value === backend) {
+  if (!owns()) return {}
+  const available = results.flatMap((entry) =>
+    entry.status === 'fulfilled' && entry.value ? [entry.value] : [],
+  )
+  if (!available.length && results.every((entry) => entry.status === 'fulfilled')) {
     throw new SmartWeightsUnsupportedError('Smart weights endpoints are not available')
   }
+  if (!available.length) throw new Error('Smart weights unavailable')
   return Object.fromEntries(available)
 }
 
@@ -223,27 +245,29 @@ export const clashDriver: Driver = {
   },
 
   proxies: {
-    fetch: async () => {
+    fetch: async (refreshProviders = true) => {
       const [proxyRes, providerRes] = await Promise.all([
         fetchProxiesAPI(),
-        readOptionalClashApi(fetchProxyProviderAPI()),
+        refreshProviders ? readOptionalClashApi(fetchProxyProviderAPI()) : undefined,
       ])
 
       return {
         proxies: proxyRes.data.proxies,
-        providers: Object.values(providerRes?.data.providers ?? {}).filter(
-          (provider) => provider.name !== 'default' && provider.vehicleType !== 'Compatible',
-        ),
+        providers: refreshProviders
+          ? Object.values(providerRes?.data.providers ?? {}).filter(
+              (provider) => provider.name !== 'default' && provider.vehicleType !== 'Compatible',
+            )
+          : proxyProviederList.value,
       }
     },
     select: (group, name) => done(selectProxyAPI(group, name)),
     clearFixed: (group) => done(deleteFixedProxyAPI(group)),
-    testNode: async (name, url, timeout) =>
-      (await fetchProxyLatencyAPI(name, url, timeout)).data.delay,
-    testProviderNode: async (provider, name, url, timeout) =>
-      (await fetchProxyProviderLatencyAPI(provider, name, url, timeout)).data.delay,
-    testGroup: async (group, url, timeout) =>
-      (await fetchProxyGroupLatencyAPI(group, url, timeout)).data,
+    testNode: async (name, url, timeout, expected) =>
+      (await fetchProxyLatencyAPI(name, url, timeout, expected)).data.delay,
+    testProviderNode: async (provider, name, url, timeout, expected) =>
+      (await fetchProxyProviderLatencyAPI(provider, name, url, timeout, expected)).data.delay,
+    testGroup: async (group, url, timeout, expected) =>
+      (await fetchProxyGroupLatencyAPI(group, url, timeout, expected)).data,
     updateProvider: (name) => done(updateProxyProviderAPI(name)),
     healthCheckProvider: (name) => done(proxyProviderHealthCheckAPI(name)),
     fetchSmartWeights: fetchCompatibleSmartWeights,

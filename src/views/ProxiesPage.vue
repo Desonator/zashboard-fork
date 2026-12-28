@@ -62,12 +62,14 @@ import { usePaddingForViews } from '@/composables/use-padding-for-views'
 import { disableProxiesPageScroll, renderProxiesPageItems } from '@/helper/proxies'
 import { PROXY_TAB_TYPE } from '@/constant'
 import { isMiddleScreen } from '@/helper/utils'
-import { fetchProxies, hasSmartGroup } from '@/assembly/proxies'
+import { fetchProxies, hasSmartGroup, initSmartWeights } from '@/assembly/proxies'
 import {
   disableProxiesPageTextSelect,
   displaySmartStatusBar,
   twoColumnProxyGroup,
 } from '@/store/settings'
+import { activeBackend } from '@/store/setup'
+import { captureBackendOperation } from '@/helper/backend-operation'
 import { folderManagerOpen, isProxyFolderModeActive } from '@/store/proxy-folders'
 import { useResizeObserver, useSessionStorage } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -79,26 +81,43 @@ const { padding } = usePaddingForViews({
 const renderPageItems = renderProxiesPageItems
 const proxiesRef = ref<HTMLElement | null>(null)
 const PROXY_REFRESH_INTERVAL = 10_000
+const PROVIDER_REFRESH_INTERVAL = 30_000
 let proxyRefreshTimer: ReturnType<typeof setInterval> | undefined
 let proxyRefreshInProgress = false
+let providerRefreshAt = 0
+let mounted = false
 
-const refreshProxyData = async () => {
-  if (document.visibilityState !== 'visible' || proxyRefreshInProgress) return
+const refreshProxyData = async (forceProviders = false) => {
+  if (!mounted || document.visibilityState !== 'visible' || proxyRefreshInProgress) return
 
   proxyRefreshInProgress = true
-
+  const owns = captureBackendOperation()
+  // Group snapshots are light and refresh every 10 s. Provider members are
+  // separate API data; keep them fresh on the Provider tab, otherwise refresh
+  // at most every 30 s. Explicit tests and actions still fetch both immediately.
+  const refreshProviders =
+    forceProviders ||
+    proxiesTabShow.value === PROXY_TAB_TYPE.PROVIDER ||
+    Date.now() - providerRefreshAt >= PROVIDER_REFRESH_INTERVAL
   try {
-    await fetchProxies(false)
+    if ((await fetchProxies(false, refreshProviders, true)) && owns() && refreshProviders) {
+      providerRefreshAt = Date.now()
+    }
+    if (mounted && owns() && hasSmartGroup.value) void initSmartWeights()
   } catch {
-    // Keep the current proxy data when a background refresh fails.
+    // A failed refresh never replaces current snapshots.
   } finally {
     proxyRefreshInProgress = false
   }
 }
 
 const handleVisibilityChange = () => {
-  if (document.visibilityState === 'visible') refreshProxyData()
+  if (document.visibilityState === 'visible') void refreshProxyData(true)
 }
+
+watch(activeBackend, () => {
+  providerRefreshAt = 0
+})
 
 type ScrollAnchor = {
   item: string
@@ -253,6 +272,7 @@ const restoreScrollPosition = (tab = proxiesTabShow.value) => {
 }
 
 watch(proxiesTabShow, (tab, previousTab) => {
+  if (tab === PROXY_TAB_TYPE.PROVIDER) void refreshProxyData(true)
   cancelAnimationFrame(saveFrame)
   saveFrame = 0
   saveScrollPosition(previousTab)
@@ -265,14 +285,16 @@ onMounted(() => {
     syncScrollMargin()
     restoreScrollPosition()
   })
-  setTimeout(() => {
-    fetchProxies()
-  })
-  proxyRefreshTimer = setInterval(refreshProxyData, PROXY_REFRESH_INTERVAL)
+  mounted = true
+  void refreshProxyData(true)
+  proxyRefreshTimer = setInterval(() => {
+    void refreshProxyData()
+  }, PROXY_REFRESH_INTERVAL)
   document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onBeforeUnmount(() => {
+  mounted = false
   if (proxyRefreshTimer) clearInterval(proxyRefreshTimer)
   proxyRefreshTimer = undefined
   document.removeEventListener('visibilitychange', handleVisibilityChange)

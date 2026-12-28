@@ -14,9 +14,22 @@
         class="text-base-content text-xs md:text-sm"
         @click="handlerClickNow"
       />
+      <button
+        v-if="isFixed && canPinProxyGroup(name)"
+        class="btn btn-ghost btn-xs shrink-0 px-1 text-[10px] normal-case"
+        :disabled="clearingPin"
+        :title="t('restoreAutomaticSelection')"
+        :aria-label="t('restoreAutomaticSelection')"
+        @click.stop="restoreAutomatic"
+      >
+        {{ t('automaticSelectionShort') }}
+      </button>
       <template v-if="smartGroupNameInChain">
         <template
-          v-if="(displayFinalOutbound || displaySmartTopNodes) && proxyGroup.now !== smartGroupNameInChain"
+          v-if="
+            (displayFinalOutbound || displaySmartTopNodes) &&
+            proxyGroup.now !== smartGroupNameInChain
+          "
         >
           <ArrowRightCircleIcon class="text-base-content/40 h-3.5 w-3.5 shrink-0" />
           <ProxyName
@@ -24,10 +37,24 @@
             class="text-base-content text-xs md:text-sm"
           />
         </template>
-        <template v-if="displaySmartTopNodes && smartTopCandidates.length">
+        <template v-if="smartFixedNode && smartFixedNode !== proxyGroup.now">
+          <LockClosedIcon class="text-base-content/40 h-3.5 w-3.5 shrink-0" />
+          <ProxyName
+            :name="smartFixedNode"
+            class="text-base-content text-xs md:text-sm"
+          />
+        </template>
+        <span
+          v-if="smartWeightsUnavailable"
+          class="text-warning shrink-0 text-xs"
+          :title="t(smartWeightsUnavailable)"
+          :aria-label="t(smartWeightsUnavailable)"
+          >⚠</span
+        >
+        <template v-if="displaySmartTopNodes && !smartFixedNode && smartTopCandidates.length">
           <ArrowRightCircleIcon class="text-base-content/40 h-3.5 w-3.5 shrink-0" />
           <span
-            class="truncate text-base-content/60 text-xs md:text-sm"
+            class="text-base-content/60 truncate text-xs md:text-sm"
             :title="$t('smartTopTooltip')"
           >
             {{ smartTopCandidates.map(abbreviateSmartName).join(' · ') }}
@@ -55,10 +82,18 @@
 import { openProxyGroupChain } from '@/helper/proxy-group-chain'
 import { PROXY_TYPE } from '@/constant'
 import { useTooltip } from '@/composables/use-tooltip'
-import { getNowProxyNodeName, proxyGroupList, proxyMap, smartWeightsMap } from '@/assembly/proxies'
+import {
+  canPinProxyGroup,
+  clearProxyGroupPin,
+  getNowProxyNodeName,
+  proxyGroupList,
+  proxyMap,
+  smartWeightGroupStatus,
+  smartWeightsMap,
+} from '@/assembly/proxies'
 import { displayFinalOutbound, displaySmartTopNodes } from '@/store/settings'
 import { ArrowRightCircleIcon, CheckCircleIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ProxyName from './ProxyName.vue'
 
@@ -71,8 +106,19 @@ const { showTip } = useTooltip()
 const { t } = useI18n()
 
 const isFixed = computed(() => {
-  return proxyGroup.value.fixed === proxyGroup.value.now
+  return !!proxyGroup.value.fixed
 })
+
+const clearingPin = ref(false)
+const restoreAutomatic = async () => {
+  if (clearingPin.value) return
+  clearingPin.value = true
+  try {
+    await clearProxyGroupPin(props.name)
+  } finally {
+    clearingPin.value = false
+  }
+}
 
 const tipForFixed = (e: Event) => {
   if (!isFixed.value) {
@@ -102,6 +148,15 @@ const smartGroupNameInChain = computed(() => {
   return ''
 })
 
+const smartFixedNode = computed(() => proxyMap.value[smartGroupNameInChain.value]?.fixed)
+const smartWeightsUnavailable = computed(() => {
+  const status = smartWeightGroupStatus.value[smartGroupNameInChain.value]
+  return status === 'unavailable'
+    ? 'smartWeightsUnavailable'
+    : status === 'unsupported'
+      ? 'smartWeightsUnsupported'
+      : ''
+})
 const smartTopCandidates = computed(() =>
   Object.values(smartWeightsMap.value[smartGroupNameInChain.value] ?? {})
     .sort((left, right) => right.Weight - left.Weight)

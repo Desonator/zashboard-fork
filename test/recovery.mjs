@@ -12,7 +12,13 @@ const chrome = await launchChrome({ port })
 const browser = await connectBrowser(port)
 
 const createBackend = async () => {
-  const state = { offline: false, snapshotUnavailable: false, password: '', streams: 0 }
+  const state = {
+    offline: false,
+    snapshotUnavailable: false,
+    password: '',
+    streams: 0,
+    version: 'v1.19.0',
+  }
   const requests = new Map()
   const mock = await createMockServer({
     groups: 2,
@@ -26,6 +32,14 @@ const createBackend = async () => {
         : state.offline || (state.snapshotUnavailable && pathname === '/rules')
           ? 503
           : 0
+      if (!status && pathname === '/version') {
+        res.writeHead(200, {
+          'access-control-allow-origin': '*',
+          'content-type': 'application/json',
+        })
+        res.end(JSON.stringify({ version: state.version, meta: true }))
+        return true
+      }
       if (!status) return false
       res.writeHead(status, { 'access-control-allow-origin': '*' })
       res.end('{}')
@@ -114,6 +128,28 @@ try {
       assert.equal(await activeId(page), uuid)
       assert.equal(await page.evaluate('window.recoveryTestMarker'), 1, 'page reloaded')
       console.log(`✓ ${uuid}: staleness, fresh snapshot and WebSocket recovery without a reload`)
+
+      if (!managed) {
+        // A genuinely new version at the same controller may not close its old
+        // streams quickly enough to trigger normal connection recovery.
+        const streamsBeforeVersionChange = live.state.streams
+        const rulesBeforeVersionChange = live.requests.get('/rules') ?? 0
+        live.state.version = 'v1.19.35-r1'
+        await page.evaluate("window.dispatchEvent(new Event('online'))")
+        await until(
+          () =>
+            live.state.streams > streamsBeforeVersionChange &&
+            live.requests.get('/rules') > rulesBeforeVersionChange,
+          'version change did not reset snapshots and streams',
+        )
+        await page.evaluate("location.hash='#/settings'")
+        await until(
+          () => visibleGroup(page, 'v1.19.35-r1'),
+          'same-address version change did not update displayed identity',
+        )
+        assert.equal(await page.evaluate('window.recoveryTestMarker'), 1, 'page reloaded')
+        console.log('✓ A new version at the same address refreshes identity and capabilities')
+      }
 
       if (managed) {
         live.state.password = 'rotated-test-password'

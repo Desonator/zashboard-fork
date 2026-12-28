@@ -2,7 +2,7 @@
 
 Zashboard — веб-панель для управления прокси и просмотра состояния Clash-совместимого API. Этот форк дополняет интерфейс Smart-весами, историей задержки и обновлением данных прокси. Каталог `test/` содержит локальные инструменты для проверки производительности и основных сценариев интерфейса.
 
-Сценарии запускают собранную панель в Chrome и подключают её к тестовому API. Они не обращаются к реальному ядру и не проверяют конкретное поведение Prizrak-Core или Smart API. Для проверки Smart-весов и `ping-config` нужен совместимый ответ настоящего ядра либо отдельная фикстура с такими полями.
+Сценарии запускают собранную панель в Chrome и подключают её к тестовому API. Основные сценарии используют mock API, в том числе ответы Smart и ping-config с раздельными состояниями последней пробы и доступности узла. Для проверки реального ядра предусмотрены отдельные loopback-сценарии; они не используют подписки, роутер или пользовательский YAML.
 
 [Панель](../README.md) · [English](../README_EN.md) · [Сценарии в CI](../.github/workflows/build.yml)
 
@@ -11,6 +11,7 @@ Zashboard — веб-панель для управления прокси и п
 | Подключение и доступность API | `pnpm test:setup` и `pnpm test:recovery` |
 | Карточка соединения | `pnpm test:connection-route` |
 | Виртуализация и прокрутка | `pnpm test:verify` и `pnpm test:bench` |
+| Совместимость DNS/маршрутов и Smart-весов | `node test/compat-diagnostics-model.mjs`, `node test/compat-diagnostics-ui.mjs`, `node test/compat-smart-refresh.mjs` |
 | Архив релиза | [Проверка ZIP](#проверка-zip-перед-публикацией) |
 
 <details>
@@ -180,3 +181,24 @@ pnpm test:real-core /absolute/path/to/mihomo /absolute/path/to/prizrak
 ```
 
 Передавайте проверенные локальные исполняемые файлы; для сценария Smart имя пути к Prizrak должно содержать `prizrak`. Скрипт создаёт временную конфигурацию и использует только localhost: проверяет загрузку панели из `/ui/`, переключение группы, локальное проксируемое HTTP-соединение, базовые страницы, наличие Smart-группы и неизменность YAML. Проверка не моделирует реальную подписку, рейтинг Smart под нагрузкой или сетевой путь OpenWrt.
+
+Для отдельной проверки первоначального выбора режима управления на реальном API:
+
+```sh
+node test/management-onboarding-real.mjs /absolute/path/to/mihomo /absolute/path/to/prizrak
+```
+
+Проверяются оба варианта (обычное ядро и ASClash), повторное открытие страницы,
+нейтральная идентификация по голой версии Clash API и неизменность временного YAML.
+
+## Совместимость с реальными ядрами
+
+Передайте пути к локальным доверенным бинарникам. Все потоки создаются на loopback, пользовательские конфиги не используются:
+
+```sh
+node test/compat-health-real.mjs /path/to/mihomo /path/to/prizrak-core
+node test/compat-egress-real.mjs /path/to/mihomo /path/to/prizrak-core
+node test/real-core-smoke.mjs /path/to/mihomo /path/to/prizrak-core
+```
+
+Для детерминированной проверки модели здоровья используйте `node test/compat-health-model.mjs`; для UI и дедупликации запросов — `node test/compat-health-regressions.mjs`.

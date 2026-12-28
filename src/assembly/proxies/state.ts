@@ -1,11 +1,11 @@
 import { can } from '@/assembly/backend'
 import { useStorage } from '@/composables/use-storage'
-import { NOT_CONNECTED, PROXY_TYPE, TEST_URL } from '@/constant'
+import { PROXY_TYPE, TEST_URL } from '@/constant'
 import { walkProxyChain } from '@/helper/proxy-chain'
+import { normalizeExpectedStatus, readProxyHealth } from '@/helper/proxy-health'
 import { independentLatencyTest } from '@/store/settings'
 import type { Proxy, ProxyProvider } from '@/types'
-import { last } from 'lodash'
-import { computed, effectScope, ref, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 
 export const proxyGroupList = ref<string[]>([])
 export const proxyMap = ref<Record<string, Proxy>>({})
@@ -14,123 +14,87 @@ export const proxyProviederList = ref<ProxyProvider[]>([])
 
 export type LatencyMap = Map<string, number>
 
-export const getTestUrl = (groupName?: string) => {
-  if (!groupName) return TEST_URL
+const providerIndex = computed(
+  () =>
+    new Map(
+      proxyProviederList.value.map((provider) => [
+        provider.name,
+        { provider, nodes: new Map(provider.proxies.map((node) => [node.name, node])) },
+      ]),
+    ),
+)
+const getProvider = (name?: string) => (name ? providerIndex.value.get(name)?.provider : undefined)
+export const getProviderProxy = (provider: string, name: string) =>
+  providerIndex.value.get(provider)?.nodes.get(name)
 
-  const proxyNode =
-    proxyMap.value[groupName] ||
-    proxyProviederList.value.find((provider) => provider.name === groupName)
-
-  return proxyNode?.testUrl || TEST_URL
+export const getTestUrl = (groupName?: string, providerName?: string) => {
+  const context = groupName ? proxyMap.value[groupName] : getProvider(providerName)
+  return context?.testUrl || TEST_URL
 }
 
-export const getLatencyFromHistory = (history?: Proxy['history']) => {
-  return last(history)?.delay ?? NOT_CONNECTED
-}
+export const getProxyTestSpec = (proxyName: string, groupName?: string, providerName?: string) => {
+  const group = groupName ? proxyMap.value[groupName] : undefined
+  const provider = getProvider(providerName || getProviderNameByProxy(proxyName))
+  const url = group ? group.testUrl || TEST_URL : provider?.testUrl || TEST_URL
 
-const DEFAULT_TEST_URL_BUCKET = ''
-
-const latencyMapCache = new Map<string, ComputedRef<LatencyMap>>()
-
-const readHistory = (proxyName: string, testUrl: string) => {
-  const proxyNode = proxyMap.value[proxyName]
-
-  if (testUrl !== DEFAULT_TEST_URL_BUCKET) {
-    if (!proxyNode) {
-      return undefined
-    }
-
-    const testUrlHistory = proxyNode.extra?.[testUrl]?.history
-
-    if (proxyNode.all?.length && proxyNode.history?.length) return proxyNode.history
-    if (testUrlHistory?.length) return testUrlHistory
-
-    const nowNode = proxyMap.value[getNowProxyNodeName(proxyName)]
-    const nowTestUrlHistory = nowNode?.extra?.[testUrl]?.history
-
-    if (nowTestUrlHistory?.length) return nowTestUrlHistory
-    if (nowNode?.history?.length) return nowNode.history
-
-    return testUrlHistory
+  return {
+    url,
+    expected:
+      normalizeExpectedStatus(group?.expectedStatus) ??
+      (provider?.testUrl === url ? normalizeExpectedStatus(provider.expectedStatus) : undefined),
   }
-
-  return proxyMap.value[getNowProxyNodeName(proxyName)]?.history
 }
 
-const latencyScope = effectScope(true)
+export const getLatencyFromHistory = (history?: Proxy['history']) =>
+  readProxyHealth({ history }).latency
 
-const getLatencyMap = (testUrl: string) => {
-  let latencyMap = latencyMapCache.get(testUrl)
+export const getProxyHealthForUrl = (proxyName: string, url?: string, providerName?: string) => {
+  const node = providerName ? getProviderProxy(providerName, proxyName) : proxyMap.value[proxyName]
+  return readProxyHealth(node, url)
+}
 
-  if (!latencyMap) {
-    latencyMap = latencyScope.run(() =>
-      computed(() => {
-        const result: LatencyMap = new Map()
-
-        for (const name of Object.keys(proxyMap.value)) {
-          result.set(name, getLatencyFromHistory(readHistory(name, testUrl)))
-        }
-
-        return result
-      }),
-    )!
-    latencyMapCache.set(testUrl, latencyMap)
+export const getProxyHealth = (proxyName: string, groupName?: string, providerName?: string) => {
+  if (independentLatencyTest && can('independentLatency') && (groupName || providerName)) {
+    return getProxyHealthForUrl(proxyName, getTestUrl(groupName, providerName), providerName)
   }
-
-  return latencyMap
+  return getProxyHealthForUrl(getNowProxyNodeName(proxyName), undefined, providerName)
 }
 
-const getTestUrlBucket = (groupName?: string) => {
-  if (groupName && independentLatencyTest && can('independentLatency')) {
-    return getTestUrl(groupName)
-  }
+// Build the map only for the visible group's/provider's members. This also
+// avoids retaining an unbounded computed cache for old profile URLs.
+export const latencyMapOf = (
+  groupName?: MaybeRefOrGetter<string | undefined>,
+  providerName?: MaybeRefOrGetter<string | undefined>,
+) =>
+  computed(() => {
+    const group = toValue(groupName)
+    const provider = toValue(providerName)
+    const names =
+      (group ? proxyMap.value[group]?.all : undefined) ??
+      getProvider(provider)?.proxies.map((proxy) => proxy.name) ??
+      Object.keys(proxyMap.value)
+    const result: LatencyMap = new Map()
+    for (const name of names) result.set(name, getProxyHealth(name, group, provider).latency)
+    return result
+  })
 
-  return DEFAULT_TEST_URL_BUCKET
-}
+export const getLatencyByName = (proxyName: string, groupName?: string, providerName?: string) =>
+  getProxyHealth(proxyName, groupName, providerName).latency
 
-export const latencyMapOf = (groupName?: MaybeRefOrGetter<string | undefined>) =>
-  computed(() => getLatencyMap(getTestUrlBucket(toValue(groupName))).value)
+export const getHistoryByName = (proxyName: string, groupName?: string, providerName?: string) =>
+  getProxyHealth(proxyName, groupName, providerName).history
 
-export const getLatencyByName = (proxyName: string, groupName?: string) => {
-  return getLatencyMap(getTestUrlBucket(groupName)).value.get(proxyName) ?? NOT_CONNECTED
-}
-
-export const getHistoryByName = (proxyName: string, groupName?: string) => {
-  if (groupName && independentLatencyTest && can('independentLatency')) {
-    const proxyNode = proxyMap.value[proxyName]
-    const url = getTestUrl(groupName)
-
-    if (!proxyNode) {
-      return []
-    }
-
-    const testUrlHistory = proxyNode.extra?.[url]?.history
-
-    if (proxyNode.all?.length && proxyNode.history?.length) return proxyNode.history
-    if (testUrlHistory?.length) return testUrlHistory
-
-    const nowNode = proxyMap.value[getNowProxyNodeName(proxyName)]
-    const nowTestUrlHistory = nowNode?.extra?.[url]?.history
-
-    if (nowTestUrlHistory?.length) return nowTestUrlHistory
-    if (nowNode?.history?.length) return nowNode.history
-
-    if (proxyNode.all?.length) return []
-
-    if (!proxyNode.extra?.[url]) {
-      proxyNode.extra ||= {}
-      proxyNode.extra[url] = {
-        history: [],
-        alive: true,
-      }
-    }
-
-    return proxyNode?.extra?.[url]?.history
-  }
-
-  const nowNode = proxyMap.value[getNowProxyNodeName(proxyName)]
-
-  return nowNode?.history
+export const canPinProxyGroup = (name: string) => {
+  const group = proxyMap.value[name]
+  // Advertised fixed field + compatible group semantics, without probing
+  // support by issuing a mutating request on an unknown backend.
+  return (
+    can('independentLatency') &&
+    typeof group?.fixed === 'string' &&
+    [PROXY_TYPE.Smart, PROXY_TYPE.Fallback, PROXY_TYPE.URLTest].includes(
+      group.type.toLowerCase() as PROXY_TYPE,
+    )
+  )
 }
 
 export const getIPv6ByName = (proxyName: string) => {
@@ -160,8 +124,8 @@ export const isLatencyTestable = (name: string) => {
 export const getProviderNameByProxy = (proxyName: string) => {
   const hinted = proxyMap.value[proxyName]?.['provider-name']
 
-  if (hinted) {
-    return proxyProviederList.value.some((provider) => provider.name === hinted) ? hinted : ''
+  if (typeof hinted === 'string') {
+    return providerIndex.value.has(hinted) ? hinted : ''
   }
 
   return (

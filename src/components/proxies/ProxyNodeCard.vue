@@ -19,6 +19,21 @@
         :class="active ? 'text-primary-content' : 'text-base-content'"
         >{{ node.name }}</span
       >
+      <button
+        v-if="smartPinSupported"
+        type="button"
+        class="btn btn-ghost btn-xs shrink-0 p-0.5"
+        :title="t(smartPinned ? 'proxyPinned' : 'pinProxyNode')"
+        :aria-label="t(smartPinned ? 'proxyPinned' : 'pinProxyNode')"
+        :aria-pressed="smartPinned"
+        :disabled="smartPinned || pinPending"
+        @click.stop="pinSmartNode"
+      >
+        <Component
+          :is="smartPinned ? LockClosedIcon : LockOpenIcon"
+          class="size-3.5"
+        />
+      </button>
       <span
         v-if="smartWeight"
         class="shrink-0 rounded px-1 text-[10px] leading-4"
@@ -46,6 +61,7 @@
         :name="node.name"
         :loading="isLatencyTesting"
         :group-name="groupName"
+        :provider-name="providerName"
         @click.stop="handlerLatencyTest"
       />
     </div>
@@ -53,7 +69,8 @@
 </template>
 
 <script setup lang="ts">
-import { smartWeightsMap } from '@/assembly/proxies'
+import { canPinProxyGroup, handlerProxySelect, smartWeightsMap } from '@/assembly/proxies'
+import { LockClosedIcon, LockOpenIcon } from '@heroicons/vue/24/outline'
 import { getSmartWeightHistory } from '@/assembly/proxies/smart'
 import { useTooltip } from '@/composables/use-tooltip'
 import { PROXY_CARD_SIZE, PROXY_SORT_TYPE } from '@/constant'
@@ -64,7 +81,7 @@ import {
   scrollNodeIntoViewKey,
 } from '@/helper/proxies-scroll'
 import { proxyLatencyTest } from '@/assembly/proxies'
-import { getIPv6ByName, getTestUrl, proxyMap } from '@/assembly/proxies'
+import { getIPv6ByName, getProviderProxy, proxyMap } from '@/assembly/proxies'
 import { IPv6test, proxyCardSize, proxySortType, truncateProxyName } from '@/store/settings'
 import { computed, inject, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -78,9 +95,14 @@ const props = defineProps<{
   name: string
   active?: boolean
   groupName?: string
+  providerName?: string
 }>()
 
-const node = computed(() => proxyMap.value[props.name])
+const node = computed(() =>
+  props.providerName
+    ? (getProviderProxy(props.providerName, props.name) ?? proxyMap.value[props.name])
+    : proxyMap.value[props.name],
+)
 const isLatencyTesting = ref(false)
 const typeFormatter = (type: string) => {
   type = type.toLowerCase()
@@ -111,6 +133,20 @@ const typeDescription = computed(() => {
 const isSmartGroup = computed(
   () => proxyMap.value[props.groupName ?? '']?.type.toLowerCase() === 'smart',
 )
+const smartPinSupported = computed(
+  () => isSmartGroup.value && canPinProxyGroup(props.groupName ?? ''),
+)
+const smartPinned = computed(() => proxyMap.value[props.groupName ?? '']?.fixed === props.name)
+const pinPending = ref(false)
+const pinSmartNode = async () => {
+  if (!props.groupName || pinPending.value || !smartPinSupported.value || smartPinned.value) return
+  pinPending.value = true
+  try {
+    await handlerProxySelect(props.groupName, props.name, true)
+  } finally {
+    pinPending.value = false
+  }
+}
 const smartWeight = computed(() =>
   isSmartGroup.value ? smartWeightsMap.value[props.groupName ?? '']?.[props.name] : undefined,
 )
@@ -188,7 +224,7 @@ const handlerLatencyTest = async () => {
 
   isLatencyTesting.value = true
   try {
-    await proxyLatencyTest(props.name, getTestUrl(props.groupName))
+    await proxyLatencyTest(props.name, props.groupName, props.providerName)
     isLatencyTesting.value = false
   } catch {
     isLatencyTesting.value = false
