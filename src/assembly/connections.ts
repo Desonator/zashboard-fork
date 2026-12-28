@@ -1,11 +1,12 @@
 import { getConnectionGeoIPInfoSync } from '@/api/connection-geoip'
 import { CONNECTIONS_TABLE_ACCESSOR_KEY, PROXY_CHAIN_DIRECTION } from '@/constant'
+import { captureBackendOperation } from '@/helper/backend-operation'
+import { bytesPerSecond, createIdleUdpTracker } from '@/helper/connection-samples'
 import { getIPLabelFromMap } from '@/helper/source-ip'
 import { fromNow, prettyBytesHelper } from '@/helper/utils'
 import { autoDisconnectIdleUDP, autoDisconnectIdleUDPTime } from '@/store/settings'
+import { activeBackend } from '@/store/setup'
 import type { Connection } from '@/types'
-import { watchOnce } from '@vueuse/core'
-import dayjs from 'dayjs'
 import * as ipaddr from 'ipaddr.js'
 import { ref, shallowRef, watch } from 'vue'
 import { driver, type ConnectionAccessor, type ConnectionsFilter } from './driver'
@@ -40,25 +41,31 @@ export const initConnections = (onDisconnect?: () => void) => {
   const accessor = connectionAccessor()
   const source = driver().connections.subscribe(onDisconnect)
   let previousMap = new Map<string, Connection>()
+  let previousTime = 0
+  const trackIdleUdp = createIdleUdpTracker()
+  const owns = captureBackendOperation()
 
   const unwatch = watch(source.data, (payload) => {
-    if (!payload) return
+    if (!payload || !owns()) return
 
     if (payload.downloadTotal != null && payload.uploadTotal != null) {
       downloadTotal.value = payload.downloadTotal
       uploadTotal.value = payload.uploadTotal
     }
 
+    const now = performance.now()
+    const elapsed = now - previousTime
+    previousTime = now
     const currentMap = new Map<string, Connection>()
     const active = payload.connections.map((raw) => {
       const connection = raw as Connection
       const previous = previousMap.get(connection.id)
 
       connection.downloadSpeed = previous
-        ? accessor.download(connection) - accessor.download(previous)
+        ? bytesPerSecond(accessor.download(connection), accessor.download(previous), elapsed)
         : 0
       connection.uploadSpeed = previous
-        ? accessor.upload(connection) - accessor.upload(previous)
+        ? bytesPerSecond(accessor.upload(connection), accessor.upload(previous), elapsed)
         : 0
 
       previousMap.delete(connection.id)
@@ -68,6 +75,22 @@ export const initConnections = (onDisconnect?: () => void) => {
 
     const closed = Array.from(previousMap.values())
     previousMap = currentMap
+
+    const monitorIdle =
+      autoDisconnectIdleUDP.value && !isPaused.value && activeBackend.value?.type === 'clash'
+    const idleIds = trackIdleUdp(
+      monitorIdle
+        ? active.map((conn) => ({
+            id: conn.id,
+            network: accessor.network(conn),
+            download: accessor.download(conn),
+            upload: accessor.upload(conn),
+          }))
+        : [],
+      now,
+      monitorIdle ? autoDisconnectIdleUDPTime.value * 60_000 : 0,
+    )
+    for (const id of idleIds) disconnectById(id).catch(() => {})
 
     if (isPaused.value) return
 
@@ -86,21 +109,6 @@ export const initConnections = (onDisconnect?: () => void) => {
       closedBatch.value = batch
     }
   })
-
-  if (autoDisconnectIdleUDP.value) {
-    watchOnce(activeConnections, () => {
-      activeConnections.value
-        .filter((conn) => accessor.network(conn) !== 'tcp')
-        .forEach((conn) => {
-          const now = dayjs()
-          const start = dayjs(accessor.start(conn))
-
-          if (now.diff(start, 'minute') > autoDisconnectIdleUDPTime.value) {
-            disconnectById(conn.id).catch(() => {})
-          }
-        })
-    })
-  }
 
   cancel = () => {
     unwatch()

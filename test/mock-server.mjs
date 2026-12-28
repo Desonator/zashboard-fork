@@ -256,11 +256,15 @@ export const createMockServer = async ({
 
   // 关服务时要主动断掉这些长连接,否则 server.close() 会一直等着它们
   const liveSockets = new Set()
+  const streamPaths = new Map()
 
   server.on('upgrade', (req, socket) => {
     if (acceptUpgrade && !acceptUpgrade(req)) return socket.destroy()
     liveSockets.add(socket)
-    socket.on('close', () => liveSockets.delete(socket))
+    socket.on('close', () => {
+      liveSockets.delete(socket)
+      streamPaths.delete(socket)
+    })
     const accept = createHash('sha1')
       .update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
       .digest('base64')
@@ -271,6 +275,7 @@ export const createMockServer = async ({
     )
 
     const { pathname } = new URL(req.url, 'http://localhost')
+    streamPaths.set(socket, pathname)
     let tick = 0
     const timer = setInterval(() => {
       tick++
@@ -312,6 +317,11 @@ export const createMockServer = async ({
     ...fixture,
     url: `http://127.0.0.1:${actualPort}`,
     port: actualPort,
+    sendStreamFrame: (path, message) => {
+      for (const [socket, pathname] of streamPaths) {
+        if (pathname === path && !socket.destroyed) socket.write(websocketFrame(message))
+      }
+    },
     dropStreams: () => {
       for (const socket of liveSockets) socket.destroy()
     },

@@ -5,14 +5,14 @@ import { activeBackend } from '@/store/setup'
 import type { Backend } from '@/types'
 import { watch } from 'vue'
 import { can } from './backend'
-import { fetchConfigs } from './config'
+import { configs, defaultConfig, fetchConfigs } from './config'
 import { initConnections, stopConnections } from './connections'
 import { fetchDaeRuntime } from './dae'
 import { driver } from './driver'
 import { initLogs, stopLogs } from './logs'
 import { initSatistic, stopSatistic } from './overview'
-import { fetchProxies } from './proxies'
-import { fetchRules } from './rules'
+import { fetchProxies, proxyGroupList, proxyMap, proxyProviederList } from './proxies'
+import { fetchRules, ruleProviderList, rules } from './rules'
 import {
   backendProbe,
   probeActiveBackend,
@@ -30,6 +30,7 @@ let events: { close: () => void } | undefined
 let refreshTimer: ReturnType<typeof setTimeout> | undefined
 let cancelRecovery: (() => void) | undefined
 let sessionId = 0
+let sessionBackend: Backend | undefined
 
 const refreshSnapshot = async () => {
   await Promise.all([fetchConfigs(), fetchProxies(), fetchRules()])
@@ -184,6 +185,16 @@ export const startBackendSession = async () => {
   cancelRecovery = undefined
   rejectedClashBackend.value = undefined
   stopStreams()
+  if (sessionBackend !== backend) {
+    // A different profile must never expose actionable data from the old controller.
+    proxyGroupList.value = []
+    proxyMap.value = {}
+    proxyProviederList.value = []
+    rules.value = []
+    ruleProviderList.value = []
+    configs.value = { ...defaultConfig, tun: { ...defaultConfig.tun } }
+    sessionBackend = backend
+  }
   driver().reset?.()
 
   if (backend?.type === 'clash') {

@@ -46,8 +46,9 @@
 <script setup lang="ts">
 import { upgradeCore } from '@/assembly/version'
 import { handlerUpgradeSuccess } from '@/helper'
+import { captureBackendOperation } from '@/helper/backend-operation'
 import { showConfirmDialog } from '@/helper/confirm-dialog'
-import { notifyActionPending } from '@/helper/notification'
+import { dismissNotification, notifyActionPending } from '@/helper/notification'
 import { notifyRequestError } from '@/helper/request-error'
 import { fetchConfigs } from '@/assembly/config'
 import { fetchProxies } from '@/assembly/proxies'
@@ -82,23 +83,29 @@ const isCoreUpgrading = ref(false)
 const handlerClickUpgradeCore = async (type: 'release' | 'alpha' | 'auto') => {
   if (isCoreUpgrading.value) return
 
+  const owns = captureBackendOperation()
   const { confirmed } = await showConfirmDialog({
     title: t(UPGRADE_LABELS[type]),
     message: t('upgradeCoreConfirm'),
   })
 
-  if (!confirmed || isCoreUpgrading.value) return
+  if (!confirmed || isCoreUpgrading.value || !owns()) return
 
   upgradingType.value = type
   isCoreUpgrading.value = true
   const notifyKey = notifyActionPending(UPGRADE_LABELS[type])
   try {
     await upgradeCore(type)
+    if (!owns()) {
+      dismissNotification(notifyKey)
+      return
+    }
     reloadAll()
     modalValue.value = false
     handlerUpgradeSuccess(notifyKey)
   } catch (e) {
-    notifyRequestError(e, notifyKey)
+    if (owns()) notifyRequestError(e, notifyKey)
+    else dismissNotification(notifyKey)
   } finally {
     isCoreUpgrading.value = false
   }

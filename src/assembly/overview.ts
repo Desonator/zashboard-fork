@@ -72,7 +72,7 @@ export const initSatistic = () => {
   const unwatchMemory = watch(
     () => memoryWsData.value,
     (data) => {
-      if (!data) return
+      if (!data || !Number.isFinite(data.inuse)) return
       const timestamp = Date.now().valueOf()
 
       if (data.inuse === 0) {
@@ -98,7 +98,7 @@ export const initSatistic = () => {
   const unwatchTraffic = watch(
     () => trafficWsData.value,
     (data) => {
-      if (!data) return
+      if (!data || !Number.isFinite(data.down) || !Number.isFinite(data.up)) return
 
       const timestamp = Date.now().valueOf()
 

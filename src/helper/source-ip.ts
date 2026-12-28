@@ -25,7 +25,9 @@ const preprocessSourceIPList = () => {
     }
 
     if (key.startsWith('/')) {
-      sourceIPRegexList.push({ regex: new RegExp(key.slice(1), 'i'), label })
+      try {
+        sourceIPRegexList.push({ regex: new RegExp(key.slice(1), 'i'), label })
+      } catch {} // Invalid imported labels must not break the connection page.
       continue
     }
 
@@ -88,7 +90,7 @@ const getManualIPLabel = (ip: string): string | null => {
 
   if (addr) {
     for (const { cidr, label } of sourceIPCIDRList) {
-      if (addr.match(cidr)) {
+      if (addr.kind() === cidr[0].kind() && addr.match(cidr)) {
         return cacheResult(ip, label)
       }
     }

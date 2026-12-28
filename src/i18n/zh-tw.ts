@@ -372,7 +372,7 @@ const zhTW: LANG_MESSAGE = {
   autoDisconnectIdleUDP: '自動斷開空閒UDP',
   autoDisconnectIdleUDPTime: 'UDP空閒時間',
   autoDisconnectIdleUDPTip:
-    '啟用後，開啟zashboard時將關閉持續時間超過配置分鐘數的UDP連接，這可能對某些無法正常自動斷開的UDP連接帶來幫助。(這是作者自己的私貨，你大概率不需要開啟它)',
+    '連接 zashboard 時，僅當 UDP 連接的流量計數在設定時間內保持不變才會關閉連接。從首次觀察開始計時。',
   connectionTopology: '連接拓撲',
   applyConnectionFilter: '套用連接篩選',
   topologyPause: '暫停拓撲更新',

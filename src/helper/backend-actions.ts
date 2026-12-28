@@ -10,8 +10,9 @@ import { fetchProxies, flushSmartGroupWeights, hasSmartGroup } from '@/assembly/
 import { fetchRules } from '@/assembly/rules'
 import { restartCore } from '@/assembly/version'
 import { BACKEND_ITEM_KEYS } from '@/config/settings-items'
+import { captureBackendOperation } from '@/helper/backend-operation'
 import { showConfirmDialog } from '@/helper/confirm-dialog'
-import { notifyActionPending, showNotification } from '@/helper/notification'
+import { dismissNotification, notifyActionPending, showNotification } from '@/helper/notification'
 import { notifyRequestError } from '@/helper/request-error'
 import { isSettingHidden } from '@/helper/settings'
 import { i18n } from '@/i18n'
@@ -60,6 +61,7 @@ const runOnce = async (
   confirm?: { title: string; message: string },
 ) => {
   if (running.value) return
+  const owns = captureBackendOperation()
   if (confirm) {
     const { confirmed } = await showConfirmDialog({
       title: i18n.global.t(confirm.title),
@@ -67,10 +69,15 @@ const runOnce = async (
     })
     if (!confirmed) return
   }
+  if (!owns() || running.value) return
   running.value = true
   const notifyKey = notifyActionPending(label)
   try {
     await request()
+    if (!owns()) {
+      dismissNotification(notifyKey)
+      return
+    }
     afterSuccess?.()
     showNotification({
       key: notifyKey,
@@ -78,7 +85,8 @@ const runOnce = async (
       type: 'alert-success',
     })
   } catch (e) {
-    notifyRequestError(e, notifyKey)
+    if (owns()) notifyRequestError(e, notifyKey)
+    else dismissNotification(notifyKey)
   } finally {
     running.value = false
   }
@@ -102,7 +110,12 @@ export const backendActions = computed<BackendAction[]>(() => {
           isCoreRestarting,
           restartCore,
           'restartCoreSuccess',
-          () => setTimeout(reloadAll, 500),
+          () => {
+            const owns = captureBackendOperation()
+            setTimeout(() => {
+              if (owns()) reloadAll()
+            }, 500)
+          },
           { title: 'restartCore', message: 'restartCoreConfirm' },
         ),
     })

@@ -31,6 +31,11 @@ jobs:
       - name: Check ASClash runtime policy
         run: node test/asclash-policy.mjs
 
+      - name: Check runtime regressions and types
+        run: |
+          pnpm test:runtime-regressions
+          pnpm type-check
+
       - name: Build dashboard
         run: pnpm run build
 
@@ -46,6 +51,7 @@ jobs:
         run: |
           export CHROME_BIN="$(command -v google-chrome)"
           test -x "$CHROME_BIN"
+          pnpm test:backend-isolation
           # The test must use the unpacked ZIP, not the build tree.
           rm -rf -- dist
           node test/release-zip.mjs dist-no-fonts.zip

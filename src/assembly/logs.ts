@@ -4,7 +4,7 @@ import { logRetentionLimit, sourceIPLabelList } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import type { Log, LogWithSeq } from '@/types'
 import dayjs from 'dayjs'
-import { throttle } from 'lodash'
+import { escapeRegExp, throttle } from 'lodash'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { can, core, Core } from './backend'
 import { driver } from './driver'
@@ -38,9 +38,9 @@ const createSourceIPMatchers = () => {
     if (key.startsWith('/')) continue
 
     if (key.includes(':')) {
-      matchers.push([new RegExp(`${key}]:`, 'ig'), `${key}] (${label}) :`])
+      matchers.push([new RegExp(`${escapeRegExp(key)}\\]:`, 'ig'), `${key}] (${label}) :`])
     } else {
-      matchers.push([new RegExp(`${key}:`, 'ig'), `${key} (${label}) :`])
+      matchers.push([new RegExp(`${escapeRegExp(key)}:`, 'ig'), `${key} (${label}) :`])
     }
   }
 
@@ -57,7 +57,8 @@ export const initLogs = () => {
   let matchers = createSourceIPMatchers()
 
   const flush = throttle(() => {
-    logs.value = pending.concat(logs.value).slice(0, logRetentionLimit.value)
+    const limit = Math.min(9999, Math.max(0, Number(logRetentionLimit.value) || 0))
+    logs.value = pending.concat(logs.value).slice(0, limit)
     pending = []
   }, 500)
 
@@ -74,9 +75,10 @@ export const initLogs = () => {
         continue
       }
 
+      if (typeof data.payload !== 'string') continue
       let payload = data.payload
       for (const [regex, label] of matchers) {
-        payload = payload.replace(regex, label)
+        payload = payload.replace(regex, () => label)
       }
 
       pending.unshift({

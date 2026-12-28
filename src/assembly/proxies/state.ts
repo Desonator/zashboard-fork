@@ -1,6 +1,7 @@
 import { can } from '@/assembly/backend'
 import { useStorage } from '@/composables/use-storage'
 import { NOT_CONNECTED, PROXY_TYPE, TEST_URL } from '@/constant'
+import { walkProxyChain } from '@/helper/proxy-chain'
 import { independentLatencyTest } from '@/store/settings'
 import type { Proxy, ProxyProvider } from '@/types'
 import { last } from 'lodash'
@@ -136,45 +137,11 @@ export const getIPv6ByName = (proxyName: string) => {
   return IPv6Map.value[getNowProxyNodeName(proxyName)]
 }
 
-export const getNowProxyNodeName = (name: string) => {
-  let node = proxyMap.value[name]
+export const getNowProxyNodeName = (name: string) =>
+  walkProxyChain(name, proxyMap.value).at(-1) ?? name
 
-  if (!name || !node) {
-    return name
-  }
-
-  while (node.now && node.now !== node.name) {
-    const nextNode = proxyMap.value[node.now]
-
-    if (!nextNode) {
-      return node.name
-    }
-
-    node = nextNode
-  }
-
-  return node.name
-}
-
-export const getProxyGroupChains = (name: string) => {
-  let proxyNode = proxyMap.value[name]
-
-  if (!proxyNode) {
-    return []
-  }
-
-  const result = [name]
-
-  while (
-    proxyNode.now &&
-    proxyNode.now !== proxyNode.name &&
-    proxyGroupList.value.includes(proxyNode.now)
-  ) {
-    result.push(proxyNode.now)
-    proxyNode = proxyMap.value[proxyNode.now]
-  }
-  return result
-}
+export const getProxyGroupChains = (name: string) =>
+  walkProxyChain(name, proxyMap.value, (next) => proxyGroupList.value.includes(next))
 
 export const hasSmartGroup = computed(() => {
   return Object.values(proxyMap.value).some(

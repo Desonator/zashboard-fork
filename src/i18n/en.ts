@@ -385,7 +385,7 @@ const en = {
   autoDisconnectIdleUDP: 'Auto-disconnect idle UDP connections',
   autoDisconnectIdleUDPTime: 'UDP idle time',
   autoDisconnectIdleUDPTip:
-    "When enabled, opening zashboard will close UDP connections that have been idle longer than the configured time. This can help with UDP connections that don't disconnect automatically.",
+    'While zashboard is connected, UDP connections are closed only after their traffic counters have remained unchanged for the configured time. Monitoring starts from the first observation.',
   connectionTopology: 'Connection topology',
   applyConnectionFilter: 'Apply connection filters',
   topologyPause: 'Pause topology updates',

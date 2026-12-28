@@ -41,6 +41,7 @@ export const deleteFixedProxyAPI = (proxyGroup: string) => {
 
 export const fetchProxyLatencyAPI = (proxyName: string, url: string, timeout: number) => {
   return axios.get<{ delay: number }>(`/proxies/${encodeURIComponent(proxyName)}/delay`, {
+    timeout: timeout + 3000,
     params: {
       url,
       timeout,
@@ -57,6 +58,7 @@ export const fetchProxyProviderLatencyAPI = (
   return axios.get<{ delay: number }>(
     `/providers/proxies/${encodeURIComponent(providerName)}/${encodeURIComponent(proxyName)}/healthcheck`,
     {
+      timeout: timeout + 3000,
       params: {
         url,
         timeout,
@@ -67,6 +69,7 @@ export const fetchProxyProviderLatencyAPI = (
 
 export const fetchProxyGroupLatencyAPI = (proxyName: string, url: string, timeout: number) => {
   return axios.get<Record<string, number>>(`/group/${encodeURIComponent(proxyName)}/delay`, {
+    timeout: timeout + 3000,
     params: {
       url,
       timeout,
@@ -167,7 +170,14 @@ export const createClashWebSocket = <T>(
   }
 
   const messageHandler = ({ data: message }: { data: string }) => {
-    if (!closed) data.value = JSON.parse(message)
+    if (closed) return
+    try {
+      const parsed = JSON.parse(message)
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed))
+        data.value = parsed
+    } catch {
+      // A malformed frame must not crash the UI or replace the last valid snapshot.
+    }
   }
   const debounced = debounce(messageHandler, 100)
   websocket.onmessage = url === 'logs' ? messageHandler : debounced

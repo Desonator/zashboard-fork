@@ -1,6 +1,7 @@
 import { activeConnections, connectionAccessor, disconnectById } from '@/assembly/connections'
 import { driver } from '@/assembly/driver'
 import { GLOBAL, IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE } from '@/constant'
+import { captureBackendOperation } from '@/helper/backend-operation'
 import { notifyRequestError } from '@/helper/request-error'
 import { automaticDisconnection, iconReflectList, IPv6test } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
@@ -89,6 +90,7 @@ export const fetchProxies = async (refreshSmartWeights = true) => {
 export const handlerProxySelect = async (proxyGroupName: string, proxyName: string) => {
   try {
     const backend = activeBackend.value
+    const owns = captureBackendOperation()
     const proxyGroup = proxyMap.value[proxyGroupName]
     if (!backend || !proxyGroup) return
 
@@ -103,14 +105,14 @@ export const handlerProxySelect = async (proxyGroupName: string, proxyName: stri
     if (proxyGroup.now === proxyName) {
       await fetchProxies()
       const refreshedGroup = proxyMap.value[proxyGroupName]
-      if (activeBackend.value !== backend || !refreshedGroup || refreshedGroup.now === proxyName) {
+      if (!owns() || !refreshedGroup || refreshedGroup.now === proxyName) {
         return
       }
     }
 
     await driver().proxies.select(proxyGroupName, proxyName)
     const currentGroup = proxyMap.value[proxyGroupName]
-    if (activeBackend.value !== backend || !currentGroup) return
+    if (!owns() || !currentGroup) return
     currentGroup.now = proxyName
 
     if (automaticDisconnection.value) {

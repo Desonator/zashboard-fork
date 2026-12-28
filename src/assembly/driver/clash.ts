@@ -138,7 +138,13 @@ const subscribeConnections = (onDisconnect?: () => void): Stream<ConnectionsPayl
   const data = shallowRef<ConnectionsPayload>()
 
   const unwatch = watch(ws.data, (raw) => {
-    if (!raw) return
+    if (!raw || (raw.connections != null && !Array.isArray(raw.connections))) return
+    if (
+      raw.connections === undefined &&
+      raw.downloadTotal === undefined &&
+      raw.uploadTotal === undefined
+    )
+      return
 
     data.value = {
       connections: raw.connections ?? [],
