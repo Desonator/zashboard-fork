@@ -1,4 +1,5 @@
 import { probeClashChannel } from '@/api/clash'
+import { clearConnectionDetails } from '@/composables/use-connections'
 import { getRequestErrorMessage } from '@/helper/request-error'
 import { nextBackendLinkEpoch, rejectedClashBackend } from '@/store/backend-link'
 import { activeBackend } from '@/store/setup'
@@ -52,6 +53,7 @@ const scheduleRefresh = () => {
 }
 
 const stopStreams = () => {
+  clearConnectionDetails()
   clearTimeout(refreshTimer)
   refreshTimer = undefined
   events?.close()

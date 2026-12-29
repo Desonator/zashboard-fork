@@ -5,10 +5,12 @@ import { nextTick, ref, watch } from 'vue'
 const infoConn = ref<Connection | null>(null)
 const connectionDetailModalShow = ref(false)
 
-watch(activeBackend, () => {
+export const clearConnectionDetails = () => {
   connectionDetailModalShow.value = false
   infoConn.value = null
-})
+}
+
+watch(activeBackend, clearConnectionDetails)
 
 export const useConnections = () => {
   const handlerInfo = async (conn: Connection) => {

@@ -62,7 +62,7 @@ watch(() => [sourceIPLabelList.value, activeBackend.value], preprocessSourceIPLi
   deep: true,
 })
 
-const getManualIPLabel = (ip: string): string | null => {
+export const getManualIPLabel = (ip: string): string | null => {
   if (ipLabelCache.has(ip)) {
     return ipLabelCache.get(ip)!
   }

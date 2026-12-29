@@ -23,7 +23,11 @@ Zashboard is a web dashboard for managing proxies and monitoring a network core 
 
 ### Checking a route
 
-Open a new connection’s details and compare the matched rule with the proxy chain. `DIRECT` means the core handled the connection and chose a direct route. Router traffic that bypasses the core never appears in its API. A missing entry alone cannot prove bypass.
+In **Connections**, find the domain and open a row or card. **Route inspector** shows the device, protocol, rule and chain reported for that connection. It uses the current node list to identify the provider and egress type. Insufficient evidence leaves the egress unknown.
+
+Expand **Compare routes** to see up to five other active or recently closed connections with the same source IP and domain. Reopen the section to refresh the snapshot from the current session.
+
+`DIRECT` means the core handled the connection and chose a direct route. Router traffic that bypasses the core never appears in its API. A missing entry alone cannot prove bypass.
 
 <details>
 <summary><strong>After a core restart</strong></summary>
