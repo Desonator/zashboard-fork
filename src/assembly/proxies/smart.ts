@@ -199,10 +199,10 @@ const refreshSmartWeights = async (requestId: number) => {
       groupStatus[group] = status
       continue
     }
-    groupStatus[group] = groupWeights.length ? 'ready' : 'empty'
     updatedAt[group] = Date.now()
     const members = new Set(proxyMap.value[group]?.all ?? [])
     const current = groupWeights.filter((weight) => members.has(weight.Name))
+    groupStatus[group] = current.length ? 'ready' : 'empty'
     if (current.length) restructWeights(group, current)
     history[group] = current
   }

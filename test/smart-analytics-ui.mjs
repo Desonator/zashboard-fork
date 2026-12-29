@@ -21,12 +21,16 @@ const mock = await createMockServer({
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' })
     res.end(
       JSON.stringify({
-        weights: { [group]: [{ Name: node, Rank: 'Best', Weight: 85 }], 'Group-001': null },
+        weights: {
+          [group]: [{ Name: node, Rank: 'Best', Weight: 85 }],
+          'Group-001': staleWeights ? [{ Name: 'Removed', Rank: 'Best', Weight: 99 }] : null,
+        },
       }),
     )
     return true
   },
 })
+let staleWeights = false
 const plain = await createMockServer({ groups: 1, nodes: 1, connections: 0 })
 Object.assign(mock.proxies[group], {
   type: 'Smart',
@@ -56,6 +60,8 @@ const chrome = await launchChrome({ port })
 const browser = await connectBrowser(port)
 try {
   for (const width of [1440, 360]) {
+    // Exercise both a genuinely empty response and weights for a removed node.
+    staleWeights = width === 360
     const page = await browser.newPage({ width, height: 900, mobile: width === 360 })
     try {
       const until = async (expr, msg) =>
