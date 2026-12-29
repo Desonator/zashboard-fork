@@ -36,6 +36,7 @@ try {
     'compat-diagnostics-ui.mjs',
     'compat-health-regressions.mjs',
     'compat-smart-refresh.mjs',
+    'smart-analytics-ui.mjs',
   ]) {
     execFileSync(process.execPath, [join(import.meta.dirname, name)], {
       env: { ...process.env, ZASHBOARD_TEST_DIST_DIR: dist },

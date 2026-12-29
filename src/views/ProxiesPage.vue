@@ -14,10 +14,33 @@
       <ProxiesCtrl />
       <FolderTopBar v-if="foldersUiVisible" />
       <div
-        v-if="showSmartStatusBar"
-        class="px-3 pt-2 md:pr-2"
+        v-if="showSmart"
+        class="flex min-w-0 items-center gap-2 px-3 pt-2 md:pr-2"
       >
-        <SmartStatusBar />
+        <button
+          class="btn btn-sm btn-soft btn-primary shrink-0"
+          :aria-label="$t('smartAnalytics')"
+          data-testid="smart-analytics-open"
+          @click="analyticsOpen = true"
+        >
+          <ChartBarIcon class="size-4" />
+          <span :class="{ 'max-sm:hidden': displaySmartStatusBar }">{{
+            $t('smartAnalytics')
+          }}</span>
+        </button>
+        <div
+          v-if="displaySmartStatusBar"
+          class="min-w-0 flex-1"
+        >
+          <SmartStatusBar />
+        </div>
+        <DialogWrapper
+          v-model="analyticsOpen"
+          :title="$t('smartAnalytics')"
+          box-class="max-w-3xl"
+        >
+          <SmartAnalytics v-if="analyticsOpen" />
+        </DialogWrapper>
       </div>
       <div
         ref="columnsRef"
@@ -58,6 +81,8 @@ import ProxyGroupForMobile from '@/components/proxies/ProxyGroupForMobile.vue'
 import ProxyProvider from '@/components/proxies/ProxyProvider.vue'
 import ProxyGroupChainModal from '@/components/proxies/ProxyGroupChainModal.vue'
 import SmartStatusBar from '@/components/proxies/SmartStatusBar.vue'
+import DialogWrapper from '@/components/common/DialogWrapper.vue'
+import { ChartBarIcon } from '@heroicons/vue/24/outline'
 import { usePaddingForViews } from '@/composables/use-padding-for-views'
 import { disableProxiesPageScroll, renderProxiesPageItems } from '@/helper/proxies'
 import { PROXY_TAB_TYPE } from '@/constant'
@@ -72,7 +97,15 @@ import { activeBackend } from '@/store/setup'
 import { captureBackendOperation } from '@/helper/backend-operation'
 import { folderManagerOpen, isProxyFolderModeActive } from '@/store/proxy-folders'
 import { useResizeObserver, useSessionStorage } from '@vueuse/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 
 const { padding } = usePaddingForViews({
   offsetTop: 0,
@@ -336,12 +369,17 @@ const foldersUiVisible = computed(
   () => isProxyFolderModeActive.value && proxiesTabShow.value === PROXY_TAB_TYPE.PROXIES,
 )
 
-const showSmartStatusBar = computed(
+const SmartAnalytics = defineAsyncComponent(() => import('@/components/proxies/SmartAnalytics.vue'))
+const analyticsOpen = ref(false)
+const showSmart = computed(
   () =>
+    activeBackend.value?.type === 'clash' &&
     proxiesTabShow.value === PROXY_TAB_TYPE.PROXIES &&
-    hasSmartGroup.value &&
-    displaySmartStatusBar.value,
+    hasSmartGroup.value,
 )
+watch([activeBackend, showSmart], () => {
+  analyticsOpen.value = false
+})
 
 const displayTwoColumns = computed(() => {
   if (proxiesTabShow.value === PROXY_TAB_TYPE.PROVIDER && isMiddleScreen.value) {

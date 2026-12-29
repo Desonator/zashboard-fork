@@ -79,6 +79,10 @@ The [HTTP client](src/api/http.ts) checks method and path before sending a reque
 
 ### Smart groups
 
+Open **Smart analytics** on the proxies page and select a group. Search and sort members by weight, connection count or traffic. Each bar shows the share of observed group connections. For nested groups the dashboard counts the immediate member reported in the chain. Unattributed connections stay in the denominator.
+
+Expand a member to see up to ten weight changes and the last 60 probes for the group's test URL. Zero delay counts as a failed attempt. Median and P95 use successful probes only. The core reports eligibility separately. Opening analytics does not trigger any probes.
+
 When the core reports groups with `type: smart` and exposes Smart weights, the dashboard can show:
 
 - a single-line status row with the node count, weights, and latency; on narrow screens it scrolls horizontally, and on desktop it can be dragged with the mouse;
