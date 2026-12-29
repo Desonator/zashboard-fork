@@ -56,6 +56,7 @@ try {
     'connection-route.mjs',
     'devices-ui.mjs',
     'closed-retention.mjs',
+    'history-isolation.mjs',
     'compat-diagnostics-ui.mjs',
     'compat-health-regressions.mjs',
     'latency-routes.mjs',
