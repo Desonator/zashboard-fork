@@ -19,6 +19,7 @@ import {
   getProxyHealthForUrl,
   getProxyTestSpec,
   getTestUrl,
+  ipv6Key,
   IPv6Map,
   isLatencyTestable,
   proxyGroupList,
@@ -259,7 +260,7 @@ const runBatch = async (
         result.error = true
       }
       result.measured = Date.now()
-      if (current(aux)) IPv6Map.value[now] = Number(result.delay) > NOT_CONNECTED
+      if (current(aux)) IPv6Map.value[ipv6Key(now, provider)] = Number(result.delay) > NOT_CONNECTED
     })()
     pendingIPv6.set(key, task)
     ownedIPv6.set(key, { task, probe: aux, before: previous, result })
@@ -280,14 +281,16 @@ const runBatch = async (
           if (current(probe)) {
             results.set(probeKey(probe), { delay, measured: Date.now() })
             if (IPv6test.value && probe.url === IPV6_TEST_URL) {
-              IPv6Map.value[getNowProxyNodeName(probe.name)] = delay > NOT_CONNECTED
+              IPv6Map.value[ipv6Key(getNowProxyNodeName(probe.name), probe.provider || undefined)] =
+                delay > NOT_CONNECTED
             }
           }
         } catch {
           if (current(probe) && before.has(probeKey(probe))) {
             results.set(probeKey(probe), { error: true, measured: Date.now() })
             if (IPv6test.value && probe.url === IPV6_TEST_URL)
-              IPv6Map.value[getNowProxyNodeName(probe.name)] = false
+              IPv6Map.value[ipv6Key(getNowProxyNodeName(probe.name), probe.provider || undefined)] =
+                false
           }
         } finally {
           if (owns()) {
@@ -366,12 +369,12 @@ const testGroupThroughCore = async (groupName: string, owns: () => boolean) => {
       const ipv6 = await driver().proxies.testGroup(groupName, IPV6_TEST_URL, timeout)
       if (owns())
         all.forEach((name) => {
-          IPv6Map.value[getNowProxyNodeName(name)] = ipv6[name] > NOT_CONNECTED
+          IPv6Map.value[ipv6Key(getNowProxyNodeName(name))] = ipv6[name] > NOT_CONNECTED
         })
     } catch {
       if (owns())
         all.forEach((name) => {
-          IPv6Map.value[getNowProxyNodeName(name)] = false
+          IPv6Map.value[ipv6Key(getNowProxyNodeName(name))] = false
         })
     }
   }
@@ -381,7 +384,7 @@ const testGroupThroughCore = async (groupName: string, owns: () => boolean) => {
     response = await driver().proxies.testGroup(groupName, url, timeout, expected)
     if (owns() && IPv6test.value && url === IPV6_TEST_URL) {
       all.forEach((name) => {
-        IPv6Map.value[getNowProxyNodeName(name)] = (response?.[name] ?? 0) > NOT_CONNECTED
+        IPv6Map.value[ipv6Key(getNowProxyNodeName(name))] = (response?.[name] ?? 0) > NOT_CONNECTED
       })
     }
   } catch (error) {

@@ -13,6 +13,10 @@ import {
 
 const good = 'http://127.0.0.1/ping'
 const other = 'http://127.0.0.1/other'
+for (const history of [[null], {}, [false], [{ delay: -1 }]]) {
+  assert.equal(readProxyHealth({ history }).state, 'unknown')
+}
+assert.equal(readProxyHealth({ history: [null, { delay: 42, time: 'ok' }] }).latency, 42)
 const success = { time: '2026-12-28T10:00:00Z', delay: 47 }
 const failure = { time: '2026-12-28T10:01:00Z', delay: 0 }
 {

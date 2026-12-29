@@ -127,7 +127,7 @@ const latencyTagSizeClass = computed(() =>
 )
 const typeDescription = computed(() => {
   const type = typeFormatter(node.value.type)
-  const isV6 = IPv6test.value && getIPv6ByName(node.value.name) ? 'IPv6' : ''
+  const isV6 = IPv6test.value && getIPv6ByName(node.value.name, props.providerName) ? 'IPv6' : ''
   const isUDP = node.value.udp ? (node.value.xudp ? 'xudp' : 'udp') : ''
 
   return [type, isUDP, isV6].filter(Boolean).join(isSmallCard.value ? '/' : ' / ')

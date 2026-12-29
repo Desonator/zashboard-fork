@@ -99,9 +99,11 @@ export const canPinProxyGroup = (name: string) => {
   )
 }
 
-export const getIPv6ByName = (proxyName: string) => {
-  return IPv6Map.value[getNowProxyNodeName(proxyName)]
-}
+export const ipv6Key = (name: string, provider = getProviderNameByProxy(name)) =>
+  JSON.stringify([provider, name])
+
+export const getIPv6ByName = (proxyName: string, provider?: string) =>
+  IPv6Map.value[ipv6Key(getNowProxyNodeName(proxyName), provider)]
 
 export const getNowProxyNodeName = (name: string) =>
   walkProxyChain(name, proxyMap.value).at(-1) ?? name

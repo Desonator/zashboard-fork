@@ -19,8 +19,11 @@ export type ProxyHealth = {
 // evidence for a specific URL: the node may have been checked elsewhere.
 export const readProxyHealth = (node?: ProxyHealthSource, url?: string): ProxyHealth => {
   const record = url ? node?.extra?.[url] : node
-  const history = record?.history ?? []
-  const lastAttempt = history.at(-1)
+  const raw = Array.isArray(record?.history) ? record.history : []
+  const valid = (row: ProbeHistory[number]) => Number.isFinite(row?.delay) && row.delay >= 0
+  const history = raw.every(valid) ? raw : raw.filter(valid)
+  const latest = raw.at(-1)
+  const lastAttempt = latest && valid(latest) ? latest : undefined
   let lastSuccess: ProbeHistory[number] | undefined
   for (let i = history.length - 1; i >= 0; i--) {
     if (Number.isFinite(history[i].delay) && history[i].delay > 0) {

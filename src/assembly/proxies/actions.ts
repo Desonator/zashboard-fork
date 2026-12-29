@@ -11,7 +11,9 @@ import last from 'lodash/last.js'
 import { clearSmartWeights, initSmartWeights } from './smart'
 import {
   canPinProxyGroup,
+  getProviderProxy,
   groupsNeedProviderHistory,
+  ipv6Key,
   IPv6Map,
   proxyGroupList,
   proxyMap,
@@ -63,13 +65,19 @@ export const fetchProxies = async (
     const sortIndex = proxies[GLOBAL]?.all ?? []
     const allProviderProxies: Record<string, Proxy> = {}
     const previousProviders = new Map(proxyProviederList.value.map((p) => [p.name, p]))
+    const nextIPv6: Record<string, boolean> = {}
 
     for (const provider of providers) {
       const previous = previousProviders.get(provider.name)
       const changed =
         previous && (previous.updatedAt !== provider.updatedAt || previous.id !== provider.id)
       for (const proxy of provider.proxies) {
-        if (changed || proxyMap.value[proxy.name]?.id !== proxy.id) delete IPv6Map.value[proxy.name]
+        if (IPv6test.value) {
+          const key = ipv6Key(proxy.name, provider.name)
+          const same = !changed && getProviderProxy(provider.name, proxy.name)?.id === proxy.id
+          const supported = getIPv6FromExtra(proxy) ?? (same ? IPv6Map.value[key] : undefined)
+          if (supported !== undefined) nextIPv6[key] = supported
+        }
         proxy['provider-name'] ||= provider.name
         allProviderProxies[proxy.name] = proxy
       }
@@ -103,9 +111,6 @@ export const fetchProxies = async (
     groupsNeedProviderHistory.value = proxyGroupList.value.some((group) =>
       proxies[group]?.all?.some((name) => !proxies[name] && !!allProviderProxies[name]),
     )
-    for (const name of Object.keys(IPv6Map.value)) {
-      if (!proxyMap.value[name]) delete IPv6Map.value[name]
-    }
     if ('providerSupport' in payload) proxyProviderSupport.value = payload.providerSupport
     proxyProviederList.value = providers
 
@@ -118,8 +123,10 @@ export const fetchProxies = async (
         proxyMap.value[name].icon = iconReflect.icon
       }
       if (IPv6test.value) {
-        const supported = getIPv6FromExtra(proxy)
-        if (supported !== undefined) IPv6Map.value[name] = supported
+        const key = ipv6Key(name)
+        const supported =
+          getIPv6FromExtra(proxy) ?? (!allProviderProxies[name] ? IPv6Map.value[key] : undefined)
+        if (supported !== undefined && !Object.hasOwn(nextIPv6, key)) nextIPv6[key] = supported
       }
 
       if (proxy.type?.toLowerCase() === PROXY_TYPE.Smart) {
@@ -127,6 +134,7 @@ export const fetchProxies = async (
       }
     })
 
+    IPv6Map.value = nextIPv6
     if (includesSmartGroup) {
       if (refreshSmartWeights) void initSmartWeights()
     } else {

@@ -402,6 +402,30 @@ try {
     'manual test did not recheck IPv6',
   )
   assert.equal(urls().filter((u) => u === ipv6URL).length, 2)
+  const twin = structuredClone(mock.proxies[a])
+  twin.extra[ipv6URL] = { alive: false, history: [{ time: now, delay: 0 }] }
+  mock.providers.twin = { ...mock.providers['provider-0'], name: 'twin', proxies: [twin] }
+  await page.goto(assets.url + '?twin=1#/proxies')
+  await until(
+    () => page.evaluate("!!document.querySelector('[role=tab][data-value=proxyProvider]')"),
+    'providers tab',
+  )
+  await click('[role=tab][data-value=proxyProvider]')
+  const twinHeader =
+    "[...document.querySelectorAll('.collapse-motion-header')].find(el=>el.innerText.includes('twin'))"
+  await until(() => page.evaluate(`!!${twinHeader}`), 'duplicate provider')
+  await page.evaluate(`${twinHeader}.click()`)
+  await until(
+    () => page.evaluate("!!document.querySelector('.proxies-scrollable-parent .latency-tag')"),
+    'duplicate card',
+  )
+  assert.equal(
+    await page.evaluate(
+      "document.querySelector('.proxies-scrollable-parent').innerText.includes('IPv6')",
+    ),
+    false,
+    'IPv6 leaked across providers',
+  )
 } finally {
   await page.close()
   browser.close()
