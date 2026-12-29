@@ -60,6 +60,7 @@ const createBackend = async () => {
 const setSavedProfiles = async (page, profiles, active) =>
   page.call('Page.addScriptToEvaluateOnNewDocument', {
     source: `localStorage.clear();
+      localStorage.setItem('config/language', 'en');
       localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify(profiles))});
       localStorage.setItem('setup/active-uuid', ${JSON.stringify(active)});`,
   })

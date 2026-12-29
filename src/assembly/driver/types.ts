@@ -27,11 +27,13 @@ export interface Subscription {
 }
 
 export interface ProxiesPayload {
+  providerSupport?: boolean
   proxies: Record<string, Proxy>
   providers: ProxyProvider[]
 }
 
 export interface RulesPayload {
+  providerSupport?: boolean
   rules: Rule[]
   providers: RuleProvider[]
 }

@@ -1,6 +1,7 @@
-import { activeBackend } from '@/store/setup'
+import { captureBackendOperation } from '@/helper/backend-operation'
 import type { Rule, RuleProvider } from '@/types'
 import { ref } from 'vue'
+import { ruleProviderSupport } from './clash-runtime'
 import { driver } from './driver'
 
 export const rules = ref<Rule[]>([])
@@ -9,11 +10,12 @@ export const ruleProviderList = ref<RuleProvider[]>([])
 let requestId = 0
 
 export const fetchRules = async () => {
-  const backend = activeBackend.value
+  const owns = captureBackendOperation()
   const id = ++requestId
   const payload = await driver().rules.fetch()
-  if (id !== requestId || activeBackend.value !== backend) return
+  if (id !== requestId || !owns()) return
 
+  ruleProviderSupport.value = payload.providerSupport
   rules.value = payload.rules
   ruleProviderList.value = payload.providers
 }

@@ -1,6 +1,7 @@
 import { can } from '@/assembly/backend'
 import { useStorage } from '@/composables/use-storage'
 import { PROXY_TYPE, TEST_URL } from '@/constant'
+import { countSmartGroups } from '@/helper/clash-runtime'
 import { walkProxyChain } from '@/helper/proxy-chain'
 import { normalizeExpectedStatus, readProxyHealth } from '@/helper/proxy-health'
 import { independentLatencyTest } from '@/store/settings'
@@ -107,11 +108,8 @@ export const getNowProxyNodeName = (name: string) =>
 export const getProxyGroupChains = (name: string) =>
   walkProxyChain(name, proxyMap.value, (next) => proxyGroupList.value.includes(next))
 
-export const hasSmartGroup = computed(() => {
-  return Object.values(proxyMap.value).some(
-    (proxy) => proxy.type.toLowerCase() === PROXY_TYPE.Smart,
-  )
-})
+export const smartGroupCount = computed(() => countSmartGroups(proxyMap.value))
+export const hasSmartGroup = computed(() => smartGroupCount.value > 0)
 
 const untestableProxyTypes = new Set([PROXY_TYPE.Reject, PROXY_TYPE.RejectDrop, PROXY_TYPE.Block])
 

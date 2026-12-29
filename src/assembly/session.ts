@@ -5,6 +5,7 @@ import { activeBackend } from '@/store/setup'
 import type { Backend } from '@/types'
 import { watch } from 'vue'
 import { can } from './backend'
+import { resetClashRuntime } from './clash-runtime'
 import { configs, defaultConfig, fetchConfigs } from './config'
 import { initConnections, stopConnections } from './connections'
 import { fetchDaeRuntime } from './dae'
@@ -92,6 +93,7 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
     if (ready || backendProbe.value?.status !== 'failed') {
       nextBackendLinkEpoch()
       clearSmartWeights()
+      resetClashRuntime()
     }
     ready = false
     stopStreams()
@@ -154,6 +156,7 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
         ready = false
         nextBackendLinkEpoch()
         clearSmartWeights()
+        resetClashRuntime()
         stopStreams()
       }
       if (versionChanged || !ready) setClashVersion(result.version ?? '')
@@ -199,6 +202,8 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
 
 export const startBackendSession = async () => {
   const id = (sessionId = nextBackendLinkEpoch())
+  resetClashRuntime()
+  clearSmartWeights()
   const backend = activeBackend.value
   const previous = backendProbe.value
   cancelRecovery?.()

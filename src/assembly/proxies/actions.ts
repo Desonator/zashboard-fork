@@ -1,3 +1,4 @@
+import { proxyProviderSupport } from '@/assembly/clash-runtime'
 import { activeConnections, connectionAccessor, disconnectById } from '@/assembly/connections'
 import { driver } from '@/assembly/driver'
 import { GLOBAL, IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE } from '@/constant'
@@ -31,7 +32,8 @@ export const fetchProxies = async (
 
   snapshotRequests++
   try {
-    let { proxies, providers } = await driver().proxies.fetch(refreshProviders)
+    let payload = await driver().proxies.fetch(refreshProviders)
+    let { proxies, providers } = payload
     if (!refreshProviders && owns() && requestId === fetchRequestId) {
       const knownMembers = new Set(Object.keys(proxies))
       for (const provider of providers)
@@ -41,7 +43,8 @@ export const fetchProxies = async (
       if (
         Object.values(proxies).some((group) => group.all?.some((name) => !knownMembers.has(name)))
       ) {
-        ;({ proxies, providers } = await driver().proxies.fetch(true))
+        payload = await driver().proxies.fetch(true)
+        ;({ proxies, providers } = payload)
       }
     }
 
@@ -82,6 +85,7 @@ export const fetchProxies = async (
       })
       .map((proxy) => proxy.name)
 
+    if ('providerSupport' in payload) proxyProviderSupport.value = payload.providerSupport
     proxyProviederList.value = providers
 
     let includesSmartGroup = false
@@ -96,7 +100,7 @@ export const fetchProxies = async (
         IPv6Map.value[name] = true
       }
 
-      if (proxy.type.toLowerCase() === PROXY_TYPE.Smart) {
+      if (proxy.type?.toLowerCase() === PROXY_TYPE.Smart) {
         includesSmartGroup = true
       }
     })

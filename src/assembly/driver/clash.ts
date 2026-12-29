@@ -43,6 +43,7 @@ import { proxyMap, proxyProviederList } from '@/assembly/proxies/state'
 import { PROXY_TYPE } from '@/constant'
 import { captureBackendOperation } from '@/helper/backend-operation'
 import { classifyClashEgress } from '@/helper/clash-egress'
+import { providerSupport } from '@/helper/clash-runtime'
 import { backendLinkEpoch } from '@/store/backend-link'
 import { activeBackend } from '@/store/setup'
 import type { Backend, ClashConnectionRawMessage, Connection, Log, NodeRank } from '@/types'
@@ -251,11 +252,17 @@ export const clashDriver: Driver = {
         refreshProviders ? readOptionalClashApi(fetchProxyProviderAPI()) : undefined,
       ])
 
+      const supported = providerSupport(providerRes)
       return {
         proxies: proxyRes.data.proxies,
+        ...(refreshProviders ? { providerSupport: supported } : {}),
         providers: refreshProviders
-          ? Object.values(providerRes?.data.providers ?? {}).filter(
-              (provider) => provider.name !== 'default' && provider.vehicleType !== 'Compatible',
+          ? Object.values(supported ? (providerRes?.data?.providers ?? {}) : {}).filter(
+              (provider) =>
+                provider &&
+                Array.isArray(provider.proxies) &&
+                provider.name !== 'default' &&
+                provider.vehicleType !== 'Compatible',
             )
           : proxyProviederList.value,
       }
@@ -281,6 +288,7 @@ export const clashDriver: Driver = {
         readOptionalClashApi(fetchRuleProvidersAPI()),
       ])
 
+      const supported = providerSupport(providerRes)
       return {
         rules: ruleRes.data.rules.map((rule) => {
           const proxy = rule.proxy
@@ -290,7 +298,8 @@ export const clashDriver: Driver = {
             proxy: proxy.startsWith('route(') ? proxy.slice(6, -1) : proxy,
           }
         }),
-        providers: Object.values(providerRes?.data.providers ?? {}),
+        providerSupport: supported,
+        providers: Object.values(supported ? (providerRes?.data?.providers ?? {}) : {}),
       }
     },
     updateProvider: (name) => done(updateRuleProviderAPI(name)),

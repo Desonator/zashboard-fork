@@ -56,4 +56,6 @@ export const toggleRuleDisabledWithSideEffects = async (rule: Rule) => {
 export const EMPTY_CELL = '—'
 
 export const formatRuleHitCount = (count: number | undefined) =>
-  count ? count.toLocaleString() : EMPTY_CELL
+  typeof count === 'number' && Number.isFinite(count) && count >= 0
+    ? count.toLocaleString()
+    : EMPTY_CELL

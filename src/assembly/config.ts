@@ -1,6 +1,8 @@
-import { activeBackend } from '@/store/setup'
+import { captureBackendOperation } from '@/helper/backend-operation'
+import { readRuntimeConfig } from '@/helper/clash-runtime'
 import type { Config, DNSQuery } from '@/types'
 import { ref } from 'vue'
+import { runtimeConfig } from './clash-runtime'
 import { driver } from './driver'
 
 export const defaultConfig: Config = {
@@ -27,10 +29,11 @@ export const configs = ref<Config>({ ...defaultConfig })
 let requestId = 0
 
 export const fetchConfigs = async () => {
-  const backend = activeBackend.value
+  const owns = captureBackendOperation()
   const id = ++requestId
   const payload = await driver().config.fetch()
-  if (id !== requestId || activeBackend.value !== backend) return
+  if (id !== requestId || !owns()) return
+  runtimeConfig.value = readRuntimeConfig(payload)
   configs.value = payload
 }
 

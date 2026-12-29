@@ -2,6 +2,7 @@ import { displayAllFeatures } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import { computed, ref } from 'vue'
 import { daeCapabilities } from './capabilities'
+import { proxyProviderSupport, ruleProviderSupport } from './clash-runtime'
 
 export enum Core {
   Mihomo = 'mihomo',
@@ -112,8 +113,8 @@ const clashCaps = computed<Caps>(() => {
 
     latencyTest: true,
     proxyProviderUpdate: true,
-    proxyProviderHealthCheck: true,
-    ruleProviders: true,
+    proxyProviderHealthCheck: proxyProviderSupport.value === true,
+    ruleProviders: ruleProviderSupport.value === true,
     ruleProviderUpdate: true,
     ruleToggle: true,
     flushDNSCache: true,

@@ -56,6 +56,7 @@ import ProxyChainPath from '@/components/common/ProxyChainPath.vue'
 import VirtualTable from '@/components/common/VirtualTable.vue'
 import ProxyGroupPanel from '@/components/proxies/ProxyGroupPanel.vue'
 import { proxyGroupList } from '@/assembly/proxies'
+import { hasRuleCounters } from '@/helper/clash-runtime'
 import { fetchRules, rules, updateRuleProvider } from '@/assembly/rules'
 import { useRuleHitTooltip } from '@/composables/use-rule-hit-tooltip'
 import {
@@ -88,7 +89,7 @@ const ruleIndexMap = computed(() => {
   return map
 })
 
-const hasRuleExtra = computed(() => rules.value.some((rule) => rule.extra))
+const hasRuleExtra = computed(() => rules.value.some(hasRuleCounters))
 const ruleColumnVisibility = computed(() => ({
   hitMiss: hasRuleExtra.value,
 }))

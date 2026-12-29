@@ -42,7 +42,7 @@ const getRenderProxyGroups = () => {
   }
 
   if (displayGlobalByMode.value) {
-    if (configs.value?.mode.toUpperCase() === GLOBAL) {
+    if (typeof configs.value?.mode === 'string' && configs.value.mode.toUpperCase() === GLOBAL) {
       return filterProxyGroups(getProxyGroupChains(GLOBAL), false)
     }
 
