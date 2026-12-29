@@ -55,6 +55,7 @@ try {
     'connection-route-model.mjs',
     'connection-route.mjs',
     'devices-ui.mjs',
+    'mobile-navigation.mjs',
     'closed-retention.mjs',
     'history-isolation.mjs',
     'compat-diagnostics-ui.mjs',

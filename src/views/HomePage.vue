@@ -13,7 +13,7 @@
         @transitionend="syncSidebarLayoutState"
       />
     </div>
-    <RouterView v-slot="{ Component, route }">
+    <RouterView v-slot="{ Component }">
       <div
         class="relative flex-1 overflow-hidden"
         ref="swiperRef"
@@ -36,30 +36,10 @@
             class="tab-bar absolute right-3 left-3 z-30"
             :style="{
               bottom: 'calc(var(--spacing) * 2 + env(safe-area-inset-bottom))',
-              '--tab-count': renderRoutes.length,
-              '--tab-index': Math.max(renderRoutes.indexOf(route.name as ROUTE_NAME), 0),
             }"
             ref="dockRef"
           >
-            <span
-              v-if="renderRoutes.includes(route.name as ROUTE_NAME)"
-              class="tab-bar-indicator"
-            />
-            <button
-              v-for="r in renderRoutes"
-              :key="r"
-              @click="router.push({ name: r, replace: true })"
-              class="tab-bar-item"
-              :aria-current="r === route.name ? 'page' : undefined"
-            >
-              <component
-                :is="ROUTE_ICON_MAP[r]"
-                class="tab-bar-icon"
-              />
-              <span class="tab-bar-label">
-                {{ $t(r) }}
-              </span>
-            </button>
+            <MobileNavigation />
           </nav>
           <div
             class="fixed bottom-0 z-10 w-full"
@@ -89,17 +69,15 @@ import { dockTop } from '@/helper/padding-views'
 import { checkUIUpdate } from '@/assembly/version'
 import { pageTransitionMode, pageTransitionName } from '@/helper/page-transition'
 import { useSwipeRouter } from '@/composables/use-swipe-router'
-import { ROUTE_ICON_MAP, ROUTE_NAME } from '@/constant'
-import { renderRoutes } from '@/helper'
+import MobileNavigation from '@/components/sidebar/MobileNavigation.vue'
 import { isMiddleScreen } from '@/helper/utils'
 import { fetchProxies } from '@/assembly/proxies'
 import { isSidebarCollapsed } from '@/store/settings'
 import { activeBackend, activeUuid } from '@/store/setup'
 import { useDocumentVisibility, useElementBounding } from '@vueuse/core'
 import { ref, watch } from 'vue'
-import { RouterView, useRouter } from 'vue-router'
+import { RouterView } from 'vue-router'
 
-const router = useRouter()
 const { swiperRef, pageRef, onPageBeforeLeave } = useSwipeRouter()
 const sidebarLayoutCollapsed = ref(isSidebarCollapsed.value)
 

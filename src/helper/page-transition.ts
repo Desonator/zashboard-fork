@@ -1,5 +1,5 @@
 import { ROUTE_NAME } from '@/constant'
-import { renderRoutes } from '@/helper'
+import { mobileRoutes, renderRoutes } from '@/helper'
 import { isMiddleScreen } from '@/helper/utils'
 import { computed, ref } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
@@ -34,7 +34,7 @@ const resolveSlideDirection = (
   to: RouteLocationNormalized,
   from: RouteLocationNormalized,
 ): SlideDirection => {
-  const routes = renderRoutes.value
+  const routes = isMiddleScreen.value ? mobileRoutes.value : renderRoutes.value
   const toIndex = routes.findIndex((item) => item === to.name)
   const fromIndex = routes.findIndex((item) => item === from.name)
 

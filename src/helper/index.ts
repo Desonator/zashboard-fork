@@ -8,6 +8,7 @@ import {
   customThemes,
   lowLatency,
   mediumLatency,
+  mobileNavigation,
   proxyChainDirection,
   splitOverviewPage,
 } from '@/store/settings'
@@ -99,6 +100,27 @@ export const renderRoutes = computed(() =>
     return true
   }),
 )
+
+export const defaultPins = [
+  ROUTE_NAME.proxies,
+  ROUTE_NAME.connections,
+  ROUTE_NAME.devices,
+  ROUTE_NAME.settings,
+]
+export const pinnedRoutes = computed(() => {
+  const stored = mobileNavigation.value
+  const available = new Set<string>(renderRoutes.value)
+  const pins = Array.isArray(stored)
+    ? [...new Set(stored)]
+        .filter((r): r is ROUTE_NAME => available.has(r))
+        .slice(0, defaultPins.length)
+    : []
+  return pins.length ? pins : defaultPins.filter((r) => available.has(r))
+})
+export const extraRoutes = computed(() =>
+  renderRoutes.value.filter((r) => !pinnedRoutes.value.includes(r)),
+)
+export const mobileRoutes = computed(() => [...pinnedRoutes.value, ...extraRoutes.value])
 
 export const applyCustomThemes = () => {
   document.querySelectorAll('.custom-theme').forEach((style) => {
