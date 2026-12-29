@@ -11,7 +11,9 @@ if (
   !changelog
     .split(/\r?\n/)
     .find((line) => line.startsWith('## '))
-    ?.startsWith(`## [${manifest.version}](`)
+    ?.match(/^## \[([^\]]+)\]\([^)]*\.\.\.v([^)]+)\)/)
+    ?.slice(1)
+    .every((version) => version === manifest.version)
 ) {
   throw new Error('Latest changelog entry must match the release version')
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.30.38](https://github.com/Desonator/zashboard-fork/compare/v3.30.37...v3.30.38) (2026-12-29)
+
+* Share pending latency tests across groups and update matching node cards together.
+* Reuse confirmed results for up to 60 seconds on success and 5 seconds on failure. Click a node to refresh it or hold the mass test button to bypass the cache.
+* Cover overlapping groups, touch controls, provider updates and cache expiry in regression tests.
+
 ## [3.30.37](https://github.com/Desonator/zashboard-fork/compare/v3.30.36...v3.30.37) (2026-12-29)
 
 * Reduce bundled assets and JavaScript, cache fonts for offline use and check image and flag rendering.
