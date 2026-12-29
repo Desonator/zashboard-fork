@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.30.36](https://github.com/Desonator/zashboard-fork/compare/v3.30.35...v3.30.36) (2026-12-29)
+
+* Monitor devices by source IP, view live transfer charts, search connections and inspect routes. Totals cover active and recently closed connections visible to the core.
+* Compare Smart weights with observed connection shares and traffic. Review weight history, probe success rates and latency percentiles for each group's test URL.
+* Add desktop and mobile regression tests for both views, including profile isolation and empty Smart groups.
+
 ## [3.30.35](https://github.com/Desonator/zashboard-fork/compare/v3.30.34...v3.30.35) (2026-12-29)
 
 * Protect every Clash profile from configuration writes and keep configuration management in LuCI. Distinguish detected core identity from a user-declared source.
