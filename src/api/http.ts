@@ -1,5 +1,5 @@
 import { showNotification } from '@/helper/notification'
-import { getUrlFromBackend, needsManagementChoice } from '@/helper/utils'
+import { getUrlFromBackend } from '@/helper/utils'
 import { backendLinkEpoch, rejectedClashBackend } from '@/store/backend-link'
 import { activeBackend, activeUuid, backendManagerView, openBackendManager } from '@/store/setup'
 import type { Backend } from '@/types'
@@ -35,16 +35,8 @@ axios.interceptors.request.use(async (config) => {
     throw new CanceledError('Backend changed before retry')
   }
 
-  if (
-    backend?.type === 'clash' &&
-    (backend.managedBy === 'asclash' || needsManagementChoice(backend)) &&
-    isAsclashOwnedRequest(config.method, config.url)
-  ) {
-    throw new CanceledError(
-      backend.managedBy === 'asclash'
-        ? 'This operation is managed by ASClash in LuCI'
-        : 'Choose the controller management mode before performing this operation',
-    )
+  if (backend?.type !== 'dae' && isAsclashOwnedRequest(config.method, config.url)) {
+    throw new CanceledError('This operation is managed by ASClash in LuCI')
   }
 
   if (backend) {

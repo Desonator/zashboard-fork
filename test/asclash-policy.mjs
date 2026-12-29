@@ -3,6 +3,16 @@ import { isAsclashOwnedRequest } from '../src/api/asclash-policy.ts'
 
 for (const [method, path] of [
   ['PATCH', '/configs'],
+  ['put', 'configs'],
+  ['PUT', 'https://controller.example/configs'],
+  ['PUT', '/proxies/../configs'],
+  ['PUT', '/proxies/%2e.'],
+  ['POST', '/proxies/group'],
+  ['DELETE', '/connections/../configs'],
+  ['DELETE', '/unknown'],
+  ['PUT', '/rules/uuid'],
+  ['POST', '/cache/dns/flush'],
+  ['DELETE', '/storage/zashboard'],
   ['PUT', '/configs?reload=true'],
   ['POST', '/restart'],
   ['POST', '/upgrade/ui'],
@@ -26,6 +36,9 @@ for (const [method, path] of [
   ['PUT', '/proxies/Proxy'],
   ['DELETE', '/proxies/Proxy'],
   ['DELETE', '/connections/id'],
+  ['DELETE', '/connections'],
+  ['DELETE', '/connections/smart/id-1'],
+  ['PUT', '/proxies/' + encodeURIComponent('🇩🇪 DE / Smart')],
 ]) {
   assert.equal(isAsclashOwnedRequest(method, path), false, method + ' ' + path)
 }

@@ -57,59 +57,27 @@ rules:
           const { identifier: seed } = await page.call('Page.addScriptToEvaluateOnNewDocument', {
             source: "localStorage.clear();localStorage.setItem('config/language','en');",
           })
-          await page.goto(base + '/ui/')
-          await until(
-            () => page.evaluate("!!document.querySelector('[data-management-choice]')"),
-            'ordinary launcher must ask, even on a real controller',
-          )
-          assert.equal(await page.evaluate('!!(' + modeControl + ')'), false)
-          assert.equal((await get('/configs')).mode, 'rule')
-          const profile = await page.evaluate(
-            "JSON.parse(localStorage.getItem('setup/api-list'))[0]",
-          )
-          assert.equal(profile.managedBy, undefined, 'manager was guessed')
-
-          await page.evaluate(`document.querySelector('[data-management-mode="${mode}"]').click()`)
+          await page.goto(base + '/ui/' + (mode === 'asclash' ? '#/proxies?managedBy=asclash' : ''))
           const ready = () =>
             page.evaluate("!!document.querySelector('[data-group-name=FixtureSelect]')")
           await until(ready, 'controller proxy group did not render')
           const chosen = await page.evaluate(
             "JSON.parse(localStorage.getItem('setup/api-list'))[0]",
           )
-          assert.equal(chosen.managementConfirmed, true)
+          assert.equal((await get('/configs')).mode, 'rule')
           assert.equal(chosen.managedBy, mode === 'asclash' ? 'asclash' : undefined)
-          assert.equal(await page.evaluate('!!(' + modeControl + ')'), mode === 'standalone')
+          assert.equal(await page.evaluate('!!(' + modeControl + ')'), false)
 
           await page.call('Page.removeScriptToEvaluateOnNewDocument', { identifier: seed })
           await page.reload()
-          await until(ready, 'management selection was not persisted')
+          await until(ready, 'runtime protection was not persisted')
           assert.equal(
             await page.evaluate("!!document.querySelector('[data-management-choice]')"),
             false,
           )
-          assert.equal(await page.evaluate('!!(' + modeControl + ')'), mode === 'standalone')
+          assert.equal(await page.evaluate('!!(' + modeControl + ')'), false)
 
-          if (mode === 'standalone') {
-            // Choosing ordinary mode must retain the existing controls.
-            await page.evaluate('(' + modeControl + ').click()')
-            const globalOption =
-              "[...document.querySelectorAll('[role=option]')].find(e=>e.innerText.trim().toLowerCase()==='global')"
-            await until(
-              () => page.evaluate('!!(' + globalOption + ')'),
-              'Global option not rendered',
-            )
-            await page.evaluate('(' + globalOption + ').click()')
-            await until(
-              async () => (await get('/configs')).mode === 'global',
-              'ordinary mode change was blocked',
-            )
-            assert.equal(await readFile(file, 'utf8'), yaml)
-            await fetch(base + '/configs', {
-              method: 'PATCH',
-              headers: { 'content-type': 'application/json' },
-              body: '{"mode":"rule"}',
-            })
-          }
+          assert.equal((await get('/configs')).mode, 'rule')
 
           // A bare version is a compatible API, not evidence of a particular brand.
           await page.evaluate("location.hash='#/settings'")

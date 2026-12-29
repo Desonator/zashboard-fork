@@ -45,12 +45,9 @@ The [Clash session](src/assembly/session.ts) stops streams on disconnect. After 
 
 ### Using ASClash
 
-When first opening the dashboard at the core’s own origin, choose standalone or **Managed by ASClash**.
-For any Clash backend, edit the setting in the backend form or launch the dashboard with
-`managedBy=asclash` in the URL fragment (for example `/ui/#/proxies?managedBy=asclash`
-for a same-origin API). The setting is stored per backend. Manage configuration, rules,
-providers and updates in LuCI; Zashboard keeps diagnostics, proxy selection and latency tests.
-This restricts the dashboard client, not the permissions of the underlying API credentials.
+All Clash profiles support diagnostics, proxy selection and latency tests.
+Use LuCI to manage configuration, rules, providers and updates.
+Protection also covers existing profiles. Links with `managedBy=asclash` remain supported.
 
 <details>
 <summary><strong>Where to make changes in ASClash mode</strong></summary>

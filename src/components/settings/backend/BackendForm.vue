@@ -69,15 +69,7 @@
       v-if="!isDae"
       class="flex flex-col gap-2"
     >
-      <label class="flex items-center gap-2 text-sm">
-        <input
-          v-model="asclashManaged"
-          type="checkbox"
-          class="toggle toggle-sm"
-        />
-        {{ $t('asclashManaged') }}
-      </label>
-      <p class="text-base-content/60 text-xs">{{ $t('asclashManagedChoiceHint') }}</p>
+      <p class="text-base-content/60 text-xs">{{ $t('asclashManagedTip') }}</p>
       <label class="flex flex-col gap-1 text-sm">
         {{ $t('coreSource') }}
         <SelectInput
@@ -140,15 +132,6 @@ const backendTypeOptions = [
 ]
 
 const isDae = computed(() => model.value.type === 'dae')
-const asclashManaged = computed({
-  get: () => model.value.managedBy === 'asclash',
-  set: (value: boolean) => {
-    if (value) model.value.managedBy = 'asclash'
-    else delete model.value.managedBy
-    model.value.managementConfirmed = true
-  },
-})
-
 const coreSource = computed({
   get: () => model.value.coreSource ?? 'auto',
   set: (value: string) => {

@@ -1,4 +1,3 @@
-import { needsManagementChoice } from '@/helper/utils'
 import { displayAllFeatures } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import { computed, ref } from 'vue'
@@ -72,11 +71,7 @@ export type Cap =
 
 type Caps = Partial<Record<Cap, boolean>>
 
-export const isAsclashManaged = computed(
-  () => activeBackend.value?.type === 'clash' && activeBackend.value.managedBy === 'asclash',
-)
-
-export const managementChoicePending = computed(() => needsManagementChoice(activeBackend.value))
+export const isAsclashManaged = computed(() => activeBackend.value?.type === 'clash')
 
 const asclashManagedOperations = new Set<Cap>([
   'coreUpgrade',
@@ -178,11 +173,7 @@ const soft = computed<Caps>(() =>
 export const can = (cap: Cap): boolean => {
   if (!activeBackend.value) return false
 
-  if (
-    (isAsclashManaged.value || managementChoicePending.value) &&
-    asclashManagedOperations.has(cap)
-  )
-    return false
+  if (isAsclashManaged.value && asclashManagedOperations.has(cap)) return false
 
   return soft.value[cap] === true
 }

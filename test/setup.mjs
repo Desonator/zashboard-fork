@@ -64,8 +64,13 @@ const respond = (res, status, data) => {
   res.end(JSON.stringify(data))
 }
 
+const mutations = []
 const originServer = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    mutations.push([req.method, path])
+    return respond(res, 405, {})
+  }
   if (path === '/version') {
     state.originProbes++
     return answerVersion(state.origin, req, res)
@@ -164,7 +169,6 @@ const run = async (
     partialApi = false,
     checkReload = false,
     verify = null,
-    managementMode = null,
   },
 ) => {
   Object.assign(state, {
@@ -191,27 +195,6 @@ const run = async (
         input.value = 'edited.example';
         input.dispatchEvent(new Event('input', { bubbles: true }));
       })()`)
-    }
-
-    if (managementMode) {
-      assert.notEqual(
-        await waitFor(() => page.evaluate("!!document.querySelector('[data-management-choice]')")),
-        null,
-        'same-origin controller did not ask for management mode',
-      )
-      assert.equal(
-        await page.evaluate("!!document.querySelector('[data-group-name]')"),
-        false,
-        'exposed controller actions before management choice',
-      )
-      const before = await readBackends(page)
-      const activeId = await page.evaluate("localStorage.getItem('setup/active-uuid')")
-      const profile = before.find((item) => item.uuid === activeId)
-      assert.equal(profile.managedBy, undefined, 'guessed ASClash management')
-      assert.equal(profile.managementConfirmed, undefined)
-      await page.evaluate(
-        `document.querySelector('[data-management-mode="${managementMode}"]').click()`,
-      )
     }
 
     if (login) {
@@ -272,6 +255,7 @@ const run = async (
       assert.deepEqual(await readBackends(page), before)
     }
 
+    assert.deepEqual(mutations, [], 'opening a dashboard sent a controller mutation')
     if (scrubSecret) assert.equal(await page.evaluate("location.href.includes('secret=')"), false)
 
     if (probes) {
@@ -419,11 +403,10 @@ try {
   })
 
   console.log('Same origin')
-  await run('origin asks once and standalone choice permits ordinary controls', {
+  await run('fresh same-origin profile stays protected after reload', {
     checkReload: true,
     origin: 'online',
-    managementMode: 'standalone',
-    login: { host: '127.0.0.1', port: originPort, password: '', managementConfirmed: true },
+    login: { host: '127.0.0.1', port: originPort, password: '' },
     verify: async (page) => {
       assert.notEqual(
         await waitFor(() => page.evaluate("!!document.querySelector('[data-group-name]')")),
@@ -434,17 +417,17 @@ try {
         false,
       )
       assert.ok(
-        await page.evaluate(
+        !(await page.evaluate(
           "[...document.querySelectorAll('[role=combobox]')].some(e=>e.innerText.trim().toLowerCase()==='rule')",
-        ),
+        )),
       )
     },
   })
-  await run('origin asks once and explicit ASClash choice keeps controls protected', {
+  await run('saved standalone profile cannot restore controller controls', {
     checkReload: true,
     origin: 'online',
-    managementMode: 'asclash',
-    login: { host: '127.0.0.1', port: originPort, managedBy: 'asclash', managementConfirmed: true },
+    initial: [{ ...savedBackend, port: originPort, managementConfirmed: true }],
+    login: { uuid: 'saved', managementConfirmed: true },
     verify: async (page) => {
       assert.equal(
         await page.evaluate(
@@ -455,26 +438,22 @@ try {
     },
   })
   await run('origin wins over 127.0.0.1', {
-    managementMode: 'standalone',
     origin: 'online',
     local: 'online',
     login: { port: originPort },
     probes: { origin: true, local: true },
   })
   await run('origin uses the secret parameter', {
-    managementMode: 'standalone',
     origin: 'secret',
     query: `?secret=${SECRET}`,
     login: { port: originPort, password: SECRET },
   })
   await run('origin uses other URL options', {
-    managementMode: 'standalone',
     origin: 'online',
     query: '?label=Home&disableTunMode=1',
     login: { port: originPort, label: 'Home', disableTunMode: true },
   })
   await run('protocol and port parameters do not change the origin', {
-    managementMode: 'standalone',
     origin: 'online',
     query: `?protocol=https&port=${mock.port}`,
     login: { protocol: 'http', host: '127.0.0.1', port: originPort },
@@ -512,11 +491,10 @@ try {
   })
 
   console.log('Saved backends')
-  await run('existing same-origin profile asks once instead of guessing its manager', {
+  await run('existing same-origin profile connects without a choice', {
     origin: 'online',
     initial: [{ ...savedBackend, port: originPort }],
-    managementMode: 'asclash',
-    login: { uuid: 'saved', managedBy: 'asclash', managementConfirmed: true },
+    login: { uuid: 'saved' },
     checkReload: true,
   })
   await run('confirmed ordinary same-origin profile skips management prompt', {
