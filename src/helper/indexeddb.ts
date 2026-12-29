@@ -34,13 +34,19 @@ const useIndexedDB = (dbKey: string) => {
       request.onerror = () => reject(request.error)
     })
 
-  const dbPromise = openDatabase()
+  let dbPromise: Promise<IDBDatabase> | undefined
+  const database = () =>
+    (dbPromise ??= openDatabase().catch((error) => {
+      dbPromise = undefined
+      cacheMap.clear()
+      throw error
+    }))
 
   const executeTransaction = async <T>(
     mode: IDBTransactionMode,
     operation: (store: IDBObjectStore) => IDBRequest<T>,
   ) => {
-    const db = await dbPromise
+    const db = await database()
     return new Promise<T>((resolve, reject) => {
       const transaction = db.transaction(dbKey, mode)
       const store = transaction.objectStore(dbKey)
@@ -52,7 +58,7 @@ const useIndexedDB = (dbKey: string) => {
   }
 
   const put = async (key: string, value: string) => {
-    await dbPromise
+    await database()
     cacheMap.set(key, value)
     return executeTransaction('readwrite', (store) =>
       store.put({
@@ -63,29 +69,29 @@ const useIndexedDB = (dbKey: string) => {
   }
 
   const get = async (key: string) => {
-    await dbPromise
+    await database()
     return cacheMap.get(key)
   }
 
   const clear = async () => {
-    await dbPromise
+    await database()
     cacheMap.clear()
     return executeTransaction('readwrite', (store) => store.clear())
   }
 
   const isExists = async (key: string) => {
-    await dbPromise
+    await database()
     return cacheMap.has(key)
   }
 
   const del = async (key: string) => {
-    await dbPromise
+    await database()
     cacheMap.delete(key)
     return executeTransaction('readwrite', (store) => store.delete(key))
   }
 
   const getAllKeys = async () => {
-    await dbPromise
+    await database()
     return Array.from(cacheMap.keys())
   }
 

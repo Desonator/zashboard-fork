@@ -57,7 +57,7 @@ const TRIM_KEEP = 1500
 interface Session {
   uuid: string
   maps: AggregationMaps
-  pending: Connection[]
+  retry: boolean
   ready: boolean
   dirty: boolean
   disposed: boolean
@@ -79,7 +79,7 @@ const enqueuePersistence = <T>(operation: () => Promise<T>) => {
 }
 
 const refreshView = () => {
-  if (!viewDirty || !session?.ready) {
+  if (!viewDirty || !session) {
     return
   }
   const next = emptyView()
@@ -199,7 +199,7 @@ const startSession = async (
   const next: Session = {
     uuid: targetUuid,
     maps: createAggregationMaps(),
-    pending: [],
+    retry: false,
     ready: false,
     dirty: false,
     disposed: false,
@@ -209,26 +209,49 @@ const startSession = async (
     flush(prev)
     prev.disposed = true
     if (inheritPending && !prev.ready && prev.uuid === targetUuid) {
-      next.pending = prev.pending
+      next.maps = prev.maps
+      next.dirty = prev.dirty
     }
   }
   session = next
   viewDirty = false
-  aggregatedDataMap.value = emptyView()
+  if (!inheritPending || prev?.uuid !== targetUuid) aggregatedDataMap.value = emptyView()
 
-  const maps = await enqueuePersistence(load)
+  let maps: AggregationMaps
+  try {
+    maps = await enqueuePersistence(load)
+  } catch (error) {
+    if (next.disposed) return
+    next.retry = true
+    viewDirty = true
+    refreshView()
+    if (!inheritPending) throw error
+    return
+  }
 
   if (next.disposed) {
     return
   }
-  next.maps = maps
-  next.ready = true
-  if (next.pending.length) {
-    accumulate(next, next.pending.splice(0))
+  // Fold bounded live totals into persisted totals only after a successful read.
+  // Until then a flush must never overwrite data we couldn't load.
+  for (const type of allHistoryTypes) {
+    const merged = mergeAggregatedData([...maps[type].values()], [...next.maps[type].values()])
+    next.maps[type] = new Map(merged.map((item) => [item.key, item]))
+    trimMap(next.maps[type])
   }
+  next.ready = true
+  if (next.dirty) flush(next)
   viewDirty = true
   refreshView()
 }
+
+const retryHistory = () => {
+  if (session?.retry && session.uuid === uuid()) void initAggregatedDataMap()
+}
+
+setInterval(() => {
+  if (!document.hidden) retryHistory()
+}, FLUSH_DELAY_MS)
 
 setInterval(() => {
   if (!document.hidden) {
@@ -240,6 +263,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     flush()
   } else {
+    retryHistory()
     refreshView()
   }
 })
@@ -334,11 +358,7 @@ export const saveConnectionHistory = (newClosedConnections: Connection[]) => {
     return
   }
 
-  if (session.ready) {
-    accumulate(session, newClosedConnections)
-  } else {
-    session.pending.push(...newClosedConnections)
-  }
+  accumulate(session, newClosedConnections)
 }
 
 watch(
