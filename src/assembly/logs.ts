@@ -1,5 +1,6 @@
 import { useStorage } from '@/composables/use-storage'
 import { LOG_LEVEL } from '@/constant'
+import { createLogBuffer } from '@/helper/log-buffer'
 import { logRetentionLimit, sourceIPLabelList } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import type { Log, LogWithSeq } from '@/types'
@@ -54,13 +55,11 @@ export const initLogs = () => {
   stopLogs()
 
   let seq = 1
-  let pending: LogWithSeq[] = []
+  const pending = createLogBuffer<LogWithSeq>()
   let matchers = createSourceIPMatchers()
 
   const flush = throttle(() => {
-    const limit = Math.min(9999, Math.max(0, Number(logRetentionLimit.value) || 0))
-    logs.value = pending.concat(logs.value).slice(0, limit)
-    pending = []
+    logs.value = pending.flush(logs.value, logRetentionLimit.value)
   }, 500)
 
   const stopWatch = watch(
@@ -82,7 +81,7 @@ export const initLogs = () => {
         payload = payload.replace(regex, () => label)
       }
 
-      pending.unshift({
+      pending.push({
         ...data,
         payload,
         time: dayjs().format('HH:mm:ss'),

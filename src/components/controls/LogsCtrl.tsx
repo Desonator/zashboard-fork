@@ -2,6 +2,7 @@ import { initLogs, isPaused, logLevel, logs, supportedLogLevels } from '@/assemb
 import { useCtrlsBar } from '@/composables/use-ctrls-bar'
 import { useTooltip } from '@/composables/use-tooltip'
 import { LIST_DISPLAY_STYLE, LOG_LEVEL, SEARCH_HISTORY_LIMIT } from '@/constant'
+import { MAX_LOG_ROWS } from '@/helper/log-buffer'
 import { logFilter, logFilterEnabled, logFilterRegex, logTypeFilter } from '@/store/logs'
 import { logDisplayStyle, logRetentionLimit, logSearchHistory } from '@/store/settings'
 import {
@@ -159,7 +160,7 @@ export default defineComponent({
                   <input
                     class="input input-sm w-20"
                     type="number"
-                    max="9999"
+                    max={MAX_LOG_ROWS}
                     v-model={logRetentionLimit.value}
                   />
                 </div>
