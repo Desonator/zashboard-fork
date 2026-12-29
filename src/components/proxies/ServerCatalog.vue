@@ -226,8 +226,6 @@ import { can } from '@/assembly/backend'
 import { activeConnections } from '@/assembly/connections'
 import {
   proxyMap,
-  proxyGroupList,
-  proxyProviederList,
   getTestUrl,
   getIPv6ByName,
   proxyLatencyTest,
@@ -235,7 +233,8 @@ import {
 } from '@/assembly/proxies'
 import { observedClashEgress } from '@/helper/clash-egress'
 import { readProxyHealth } from '@/helper/proxy-health'
-import { serverCatalog, serverUsage, serverOwners, type ServerRow } from '@/helper/server-catalog'
+import { catalogRows as rows, offlineTargets } from '@/assembly/proxies/catalog'
+import { serverUsage, serverOwners, type ServerRow } from '@/helper/server-catalog'
 import { smartProbes } from '@/helper/smart-analytics'
 import { fromNow, prettyBytesHelper } from '@/helper/utils'
 import { BoltIcon } from '@heroicons/vue/24/outline'
@@ -252,19 +251,19 @@ const filters = [
   'all',
   'smartAvailable',
   'smartOffline',
+  'summaryOffline',
   'catalogMixed',
   'catalogNone',
   'activeConnections',
   'smartPinned',
   'ipv6',
 ] as const
-const filter = ref<(typeof filters)[number]>('all')
+const filter = ref<(typeof filters)[number]>(
+  history.state?.summaryOffline === true ? 'summaryOffline' : 'all',
+)
 const page = ref(1)
 const size = 18
 const choices = reactive(new Map<string, string>())
-const rows = computed(() =>
-  serverCatalog(proxyMap.value, proxyProviederList.value, proxyGroupList.value),
-)
 watch(rows, (list) => {
   const keys = new Set(list.map((row) => row.key))
   for (const key of choices.keys()) if (!keys.has(key)) choices.delete(key)
@@ -278,7 +277,9 @@ const usage = computed(() =>
   }),
 )
 const target = (row: ServerRow) => {
-  const choice = choices.get(row.key)
+  const choice =
+    choices.get(row.key) ??
+    (filter.value === 'summaryOffline' ? offlineTargets.value.get(row.key) : undefined)
   const group =
     choice === '' && row.provider
       ? undefined
@@ -301,6 +302,8 @@ const filtered = computed(() => {
     switch (filter.value) {
       case 'all':
         return true
+      case 'summaryOffline':
+        return offlineTargets.value.has(row.key)
       case 'smartPinned':
         return row.pinned.length > 0
       case 'activeConnections':

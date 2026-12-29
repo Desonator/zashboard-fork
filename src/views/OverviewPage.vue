@@ -7,7 +7,7 @@
     <div class="flex flex-col gap-3 p-3">
       <component
         v-for="item in visibleCards"
-        :key="item"
+        :key="item.card"
         :is="cardComponents[item.card]"
       />
     </div>
@@ -19,6 +19,7 @@ import OverviewCtrl from '@/components/controls/OverviewCtrl.vue'
 import ChartsCard from '@/components/overview/ChartsCard.vue'
 import ConnectionHistory from '@/components/overview/ConnectionHistory.vue'
 import HonkStatsCard from '@/components/overview/HonkStatsCard.vue'
+import NetworkSummary from '@/components/overview/NetworkSummary.vue'
 import NetworkCard from '@/components/overview/NetworkCard.vue'
 import ProviderTrafficOverview from '@/components/overview/ProviderTrafficOverview.vue'
 import RuleHitCountCard from '@/components/overview/RuleHitCountCard.vue'
@@ -37,6 +38,7 @@ const visibleCards = computed(() => {
 })
 
 const cardComponents: Record<string, Component> = {
+  NetworkSummary,
   ChartsCard,
   NetworkCard,
   ProviderTrafficOverview,

@@ -23,10 +23,27 @@
         >
           {{ t('devices') }} · {{ devices.length }}
         </h1>
+        <button
+          v-if="live"
+          data-testid="clear-live"
+          class="btn btn-sm btn-soft"
+          @click="router.replace({ query: { ...route.query, live: undefined } })"
+        >
+          {{ t('activeConnections') }} ·
+          {{
+            live === 'all'
+              ? t('all')
+              : live === 'direct'
+                ? 'DIRECT'
+                : t(live === 'proxy' ? 'routeProxy' : 'unknown')
+          }}
+          ×
+        </button>
         <input
           type="search"
           v-model="query"
           class="input input-sm min-w-0 flex-1 sm:ml-auto sm:max-w-72"
+          :class="live && 'max-sm:basis-full'"
           :aria-label="placeholder"
           :placeholder="placeholder"
         />
@@ -38,7 +55,9 @@
           {{ t('devicesResume') }}
         </button>
       </div>
-      <p class="text-base-content/70 mb-3 text-xs leading-relaxed">{{ t('devicesHint') }}</p>
+      <p class="text-base-content/70 mb-3 text-xs leading-relaxed">
+        {{ t(live ? 'summaryLiveHint' : 'devicesHint') }}
+      </p>
       <div
         class="grid gap-3"
         :class="!selected && 'md:grid-cols-2'"
@@ -193,6 +212,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   activeConnections,
@@ -220,9 +240,23 @@ const page = ref(1)
 const container = ref<HTMLElement>()
 const size = 20
 const access = computed(() => connectionAccessor())
-const devices = computed(() =>
-  collectDevices(activeConnections.value, closedConnections.value, access.value),
-)
+const route = useRoute()
+const router = useRouter()
+const live = computed(() => {
+  const value = route.query.live
+  return value === 'all' || value === 'direct' || value === 'proxy' || value === 'unknown'
+    ? value
+    : undefined
+})
+const devices = computed(() => {
+  const kind = live.value
+  return collectDevices(
+    activeConnections.value,
+    kind ? [] : closedConnections.value,
+    access.value,
+    kind === 'all' ? undefined : kind,
+  )
+})
 const current = computed(() => devices.value.find((d) => d.ip === selected.value))
 const down = ref<CartesianChartPoint[]>([])
 const up = ref<CartesianChartPoint[]>([])
@@ -288,5 +322,5 @@ watch(query, () => go(1))
 watch(pages, (n) => {
   if (page.value > n) go(n)
 })
-watch(activeBackend, () => choose(''))
+watch([activeBackend, live], () => choose(''))
 </script>

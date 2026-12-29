@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { collectDevices } from '../src/helper/device-monitor.ts'
+import { collectDevices, summarizeClients } from '../src/helper/device-monitor.ts'
 
 const access = {
   sourceIP: (c) => c.ip,
@@ -25,6 +25,19 @@ const closed = [
   row('4', a),
   { ...row('5', '10.0.0.7'), down: 20000 },
 ]
+assert.deepEqual(
+  summarizeClients([...active, row('1', b, 'unknown'), row('6', '127.0.0.1')], access),
+  { devices: 2, proxy: 1, direct: 1, unknown: 1 },
+)
+assert.deepEqual(summarizeClients([], access), { devices: 0, proxy: 0, direct: 0, unknown: 0 })
+assert.deepEqual(
+  collectDevices(active, [], access, 'direct').map((d) => [
+    d.ip,
+    d.active,
+    d.connections[0].connection.id,
+  ]),
+  [[a, 1, '2']],
+)
 const devices = collectDevices(active, closed, access)
 assert.deepEqual(
   devices.map((d) => d.ip),

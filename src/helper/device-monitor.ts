@@ -28,23 +28,49 @@ const createDevice = (ip: string) => ({
   connections: [] as { connection: Connection; active: boolean }[],
 })
 
-// One snapshot per visible page. Keep references to the existing buffers only.
-// Prefer the live sample if an id also occurs in the closed buffer.
-export const collectDevices = (
-  active: readonly Connection[],
-  closed: readonly Connection[],
-  access: Access,
-) => {
-  const devices = new Map<string, ReturnType<typeof createDevice>>()
+const makeClientLookup = (access: Access) => {
   const seen = new Set<string>()
   const addresses = new Map<string, string>()
-  const add = (connection: Connection, live: boolean) => {
+  return (connection: Connection) => {
     if (!connection.id || seen.has(connection.id)) return
     seen.add(connection.id)
     const raw = access.sourceIP(connection)
     if (!addresses.has(raw)) addresses.set(raw, clientAddress(raw))
     const ip = addresses.get(raw)
     if (!ip) return
+    return ip
+  }
+}
+
+// Count active clients without building, sorting or retaining device cards.
+export const summarizeClients = (active: readonly Connection[], access: Access) => {
+  const lookup = makeClientLookup(access)
+  const ips = new Set<string>()
+  const counts = { proxy: 0, direct: 0, unknown: 0 }
+  for (const connection of active) {
+    const ip = lookup(connection)
+    if (!ip) continue
+    ips.add(ip)
+    counts[access.egress(connection)]++
+  }
+  return { devices: ips.size, ...counts }
+}
+
+// One snapshot per visible page. Keep references to the existing buffers only.
+// Prefer the live sample if an id also occurs in the closed buffer.
+export const collectDevices = (
+  active: readonly Connection[],
+  closed: readonly Connection[],
+  access: Access,
+  filter?: ReturnType<Access['egress']>,
+) => {
+  const devices = new Map<string, ReturnType<typeof createDevice>>()
+  const lookup = makeClientLookup(access)
+  const add = (connection: Connection, live: boolean) => {
+    const ip = lookup(connection)
+    if (!ip) return
+    const kind = access.egress(connection)
+    if (filter && kind !== filter) return
     let device = devices.get(ip)
     if (!device) {
       device = createDevice(ip)
@@ -57,7 +83,7 @@ export const collectDevices = (
     } else device.closed++
     device.download += positive(access.download(connection))
     device.upload += positive(access.upload(connection))
-    device.routes[access.egress(connection)]++
+    device.routes[kind]++
     device.connections.push({ connection, active: live })
   }
   for (const row of active) add(row, true)

@@ -544,6 +544,14 @@ const ru: LANG_MESSAGE = {
   overviewSettings: 'Настройки обзора',
   overviewCardSettings: 'Настройки карточек',
   chartsCard: 'Карточка графиков',
+  networkSummary: 'Сводка сети',
+  summaryOffline: 'Серверы, недоступные хотя бы по одному URL',
+  summaryClients: 'Активные устройства',
+  summaryLiveHint:
+    'Здесь только активные соединения выбранного типа. Снимите фильтр, чтобы увидеть все маршруты и историю.',
+  summaryPaused: 'Снимок на паузе',
+  summaryHint:
+    'Показаны устройства с активными соединениями и число соединений по типу выхода. Нажмите на число, чтобы открыть список.',
   networkCard: 'Сетевая карточка',
   providerTrafficOverview: 'Обзор трафика провайдера',
   topologyCharts: 'Топологические графики',

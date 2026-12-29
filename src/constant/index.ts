@@ -412,6 +412,7 @@ export enum SETTINGS_MENU_KEY {
 
 export enum OVERVIEW_CARD {
   ChartsCard = 'ChartsCard',
+  NetworkSummary = 'NetworkSummary',
   NetworkCard = 'NetworkCard',
   ProviderTrafficOverview = 'ProviderTrafficOverview',
   TopologyCharts = 'TopologyCharts',

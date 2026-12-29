@@ -539,6 +539,14 @@ const en = {
   overviewSettings: 'Overview settings',
   overviewCardSettings: 'Card settings',
   chartsCard: 'Charts card',
+  networkSummary: 'Network summary',
+  summaryOffline: 'Unavailable on at least one URL',
+  summaryClients: 'Active devices',
+  summaryLiveHint:
+    'Only active connections matching the filter are shown. Clear it for all routes and history.',
+  summaryPaused: 'Snapshot paused',
+  summaryHint:
+    'Devices with active connections and connection counts by outbound type. Select a count to see the list.',
   networkCard: 'Network card',
   providerTrafficOverview: 'Provider traffic overview',
   topologyCharts: 'Topology charts',
