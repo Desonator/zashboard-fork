@@ -262,7 +262,7 @@ const en = {
   routeCompareHint:
     'Up to five other connections from this device to the same domain when opened, newest first.',
   routeNoMatches: 'No other matching active or recently closed connections.',
-  routeNodeHint: 'Egress type and provider use the current node list.',
+  routeNodeHint: 'Egress type and provider reflect the first observation of this chain.',
   connectionRouteTarget: 'Destination',
   connectionRouteSniffed: 'Sniffed domain',
   connectionRouteRule: 'Matched rule',

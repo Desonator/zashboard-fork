@@ -38,7 +38,7 @@ export const classifyClashEgress = (
   chains: readonly string[] | null | undefined,
   nodes: Record<string, EgressNode>,
 ): ConnectionEgress => {
-  if (!chains?.length) return 'unknown'
+  if (!Array.isArray(chains) || !chains.length) return 'unknown'
   let direct = false
   let unknown = false
 
@@ -71,6 +71,7 @@ export const mergeConnectionEgress = (
 export const inspectClashEgress = (
   chains: readonly string[] | null | undefined,
   nodes: Record<string, EgressNode>,
+  kind = classifyClashEgress(chains, nodes),
 ) => {
   if (
     !Array.isArray(chains) ||
@@ -85,7 +86,6 @@ export const inspectClashEgress = (
   if (['reject', 'rejectdrop', 'reject-drop', 'block'].includes(type)) {
     return { kind: 'reject', name } as const
   }
-  const kind = classifyClashEgress(chains, nodes)
   if (kind === 'direct' && DIRECT_TYPES.has(type)) return { kind, name } as const
   if (kind === 'proxy' && PROXY_TYPES.has(type)) {
     const provider = node?.['provider-name']
@@ -93,3 +93,35 @@ export const inspectClashEgress = (
   }
   return { kind: 'unknown' } as const
 }
+
+// Symbols survive reactive wrappers without changing the serialized API object.
+const observation = Symbol('clash-egress')
+type ObservedFlow = {
+  id: string
+  start: string | number
+  chains: string[]
+  [observation]?: { kind: ConnectionEgress; exit: ReturnType<typeof inspectClashEgress> }
+}
+
+const observe = (flow: ObservedFlow, nodes: Record<string, EgressNode>) => {
+  const kind = classifyClashEgress(flow.chains, nodes)
+  return { kind, exit: inspectClashEgress(flow.chains, nodes, kind) }
+}
+
+export const captureClashEgress = (
+  flow: ObservedFlow,
+  nodes: Record<string, EgressNode>,
+  previous?: ObservedFlow,
+) => {
+  const same =
+    previous?.[observation] &&
+    previous.id === flow.id &&
+    previous.start === flow.start &&
+    Array.isArray(flow.chains) &&
+    previous.chains?.length === flow.chains.length &&
+    flow.chains.every((hop, i) => hop === previous.chains[i])
+  flow[observation] = same ? previous[observation] : observe(flow, nodes)
+}
+
+export const observedClashEgress = (flow: ObservedFlow, nodes: Record<string, EgressNode>) =>
+  flow[observation] ?? observe(flow, nodes)

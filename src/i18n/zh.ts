@@ -254,7 +254,7 @@ const zh: LANG_MESSAGE = {
   routeCompare: '比较路由',
   routeCompareHint: '展开时显示此设备与同一域名的其他连接，最多五条，最新的排在前面。',
   routeNoMatches: '当前和最近关闭的连接中没有其他匹配项。',
-  routeNodeHint: '出口类型和提供商根据当前节点列表判断。',
+  routeNodeHint: '出口类型和提供商根据首次观察到该链路时的节点列表判断。',
   connectionRouteTarget: '目标',
   connectionRouteSniffed: '嗅探域名',
   connectionRouteRule: '命中的规则',

@@ -154,7 +154,7 @@
 import { activeConnections, closedConnections } from '@/assembly/connections'
 import { proxyMap } from '@/assembly/proxies/state'
 import { explainClashConnectionRoute, recentClashRoutes } from '@/helper/clash-connection-route'
-import { inspectClashEgress } from '@/helper/clash-egress'
+import { observedClashEgress } from '@/helper/clash-egress'
 import { getManualIPLabel } from '@/helper/source-ip'
 import type { ClashConnectionRawMessage } from '@/types'
 import { computed, shallowRef } from 'vue'
@@ -173,7 +173,7 @@ const network = computed(() => {
   const value = props.connection.metadata?.network
   return typeof value === 'string' ? value.trim().toUpperCase() : ''
 })
-const exit = computed(() => inspectClashEgress(props.connection.chains, proxyMap.value))
+const exit = computed(() => observedClashEgress(props.connection, proxyMap.value).exit)
 const exitLabels = {
   proxy: 'routeProxy',
   direct: 'routeDirect',

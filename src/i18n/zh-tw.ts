@@ -254,7 +254,7 @@ const zhTW: LANG_MESSAGE = {
   routeCompare: '比較路由',
   routeCompareHint: '展開時顯示此裝置與相同網域的其他連線，最多五筆，最新的排在前面。',
   routeNoMatches: '目前和最近關閉的連線中沒有其他符合項目。',
-  routeNodeHint: '出口類型和提供者依目前節點清單判斷。',
+  routeNodeHint: '出口類型和提供者依首次觀察到此鏈路時的節點清單判斷。',
   connectionRouteTarget: '目的地',
   connectionRouteSniffed: '嗅探網域',
   connectionRouteRule: '符合的規則',

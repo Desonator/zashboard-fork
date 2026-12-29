@@ -92,6 +92,7 @@ export interface ConnectionAccessor {
   sniffHost(connection: Connection): string
   remoteAddress(connection: Connection): string
   egress(connection: Connection): ConnectionEgress
+  captureEgress?(connection: Connection, previous?: Connection): void
   smartBlock(connection: Connection): string | undefined
 }
 

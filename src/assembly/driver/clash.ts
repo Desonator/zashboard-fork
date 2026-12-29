@@ -42,7 +42,7 @@ import {
 import { proxyMap, proxyProviederList } from '@/assembly/proxies/state'
 import { PROXY_TYPE } from '@/constant'
 import { captureBackendOperation } from '@/helper/backend-operation'
-import { classifyClashEgress } from '@/helper/clash-egress'
+import { captureClashEgress, observedClashEgress } from '@/helper/clash-egress'
 import { providerSupport } from '@/helper/clash-runtime'
 import { backendLinkEpoch } from '@/store/backend-link'
 import { activeBackend } from '@/store/setup'
@@ -70,7 +70,7 @@ const getNetwork = (c: ClashConnectionRawMessage) => c.metadata.network
 const getHostname = (c: ClashConnectionRawMessage) =>
   c.metadata.host || c.metadata.sniffHost || c.metadata.destinationIP
 
-const getEgress = (c: ClashConnectionRawMessage) => classifyClashEgress(c.chains, proxyMap.value)
+const getEgress = (c: ClashConnectionRawMessage) => observedClashEgress(c, proxyMap.value).kind
 
 const accessor: ConnectionAccessor = {
   chains: (connection) => asClash(connection).chains,
@@ -123,6 +123,8 @@ const accessor: ConnectionAccessor = {
   sniffHost: (connection) => asClash(connection).metadata.sniffHost,
   remoteAddress: (connection) => asClash(connection).metadata.remoteDestination,
   egress: (connection) => getEgress(asClash(connection)),
+  captureEgress: (connection, previous) =>
+    captureClashEgress(asClash(connection), proxyMap.value, previous && asClash(previous)),
   smartBlock: (connection) => asClash(connection).metadata.smartBlock,
 }
 

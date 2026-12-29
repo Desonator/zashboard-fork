@@ -3,7 +3,11 @@ import {
   explainClashConnectionRoute,
   recentClashRoutes,
 } from '../src/helper/clash-connection-route.ts'
-import { inspectClashEgress } from '../src/helper/clash-egress.ts'
+import {
+  captureClashEgress,
+  inspectClashEgress,
+  observedClashEgress,
+} from '../src/helper/clash-egress.ts'
 
 const raw = {
   metadata: {
@@ -138,9 +142,23 @@ assert.deepEqual(inspectClashEgress(['Proxy', 'Auto'], nodes), {
 })
 assert.deepEqual(inspectClashEgress(['Free', 'Auto'], nodes), { kind: 'direct', name: 'Free' })
 assert.deepEqual(inspectClashEgress(['Blocked'], nodes), { kind: 'reject', name: 'Blocked' })
+const first = { id: 'flow', start: 1, chains: ['Proxy', 'Auto'] }
+captureClashEgress(first, nodes)
+const changed = { ...nodes, Proxy: { type: 'Direct' } }
+const next = { id: 'flow', start: 1, chains: [...first.chains] }
+captureClashEgress(next, changed, first)
+assert.equal(observedClashEgress(next, changed).exit.provider, 'Example')
+assert.equal(observedClashEgress(first, changed).kind, 'proxy')
+const rerouted = { ...next, chains: ['Free', 'Auto'] }
+captureClashEgress(rerouted, changed, next)
+assert.equal(observedClashEgress(rerouted, nodes).kind, 'direct')
+const reused = { ...next, start: 2 }
+captureClashEgress(reused, changed, next)
+assert.equal(observedClashEgress(reused, nodes).kind, 'direct')
 for (const chain of [
   [],
   null,
+  { length: 1 },
   ['Auto'],
   ['DIRECT'],
   ['Dialed'],

@@ -60,6 +60,7 @@ export const initConnections = (onDisconnect?: () => void) => {
     const active = payload.connections.map((raw) => {
       const connection = raw as Connection
       const previous = previousMap.get(connection.id)
+      accessor.captureEgress?.(connection, previous)
 
       connection.downloadSpeed = previous
         ? bytesPerSecond(accessor.download(connection), accessor.download(previous), elapsed)
