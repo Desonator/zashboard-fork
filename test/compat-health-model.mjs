@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
-import { createProbeCache } from '../src/helper/probe-cache.ts'
+import {
+  compatibleCoreSample,
+  createProbeCache,
+  pingProfileKey,
+} from '../src/helper/probe-cache.ts'
 import {
   classifyNewProbe,
   normalizeExpectedStatus,
@@ -10,6 +14,35 @@ const good = 'http://127.0.0.1/ping'
 const other = 'http://127.0.0.1/other'
 const success = { time: '2026-12-28T10:00:00Z', delay: 47 }
 const failure = { time: '2026-12-28T10:01:00Z', delay: 0 }
+{
+  const pingConfig = { httpMethod: 'GET', destination: other, timeout: 4000, sampling: 1 }
+  const spec = { url: good, expected: '204', timeout: 5000, profile: pingProfileKey(pingConfig) }
+  const sample = { ...success, expectedStatus: 204, timeout: 5000, httpMethod: 'HEAD', pingConfig }
+  const result = (row, age = 1, url = good) =>
+    compatibleCoreSample(
+      spec,
+      readProxyHealth({ extra: { [url]: { history: [row] } } }, url),
+      Date.parse(success.time) + age,
+    )
+  assert.equal(result(sample), 'passed')
+  assert.equal(result(success), undefined)
+  assert.equal(result(sample, 60000), undefined)
+  assert.equal(result(sample, -1), undefined)
+  assert.equal(result(sample, 1, other), undefined)
+  assert.equal(result({ ...sample, delay: 0 }, 4999), 'failed')
+  assert.equal(result({ ...sample, delay: 0 }, 5000), undefined)
+  for (const change of [
+    { expectedStatus: 200 },
+    { timeout: 4000 },
+    { httpMethod: 'GET' },
+    { pingConfig: null },
+    ...[{ httpMethod: 'HEAD' }, { destination: good }, { timeout: 8000 }, { sampling: 2 }].map(
+      (delta) => ({ pingConfig: { ...pingConfig, ...delta } }),
+    ),
+  ]) {
+    assert.equal(result({ ...sample, ...change }), undefined)
+  }
+}
 {
   const cache = createProbeCache(2)
   const ok = readProxyHealth({ history: [success] })

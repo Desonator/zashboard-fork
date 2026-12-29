@@ -113,6 +113,31 @@ try {
     ['/proxies/Group-006/delay', '/proxies/Group-009/delay'],
   )
   assert.ok(!requests.some((r) => ['DELETE', 'PUT', 'PATCH'].includes(r.method)))
+  await ready(() =>
+    page.evaluate(
+      "!document.querySelector('[data-group-name=Group-000] .collapse-motion-header .loading')",
+    ),
+  )
+  // A backend may supply a fully described sample. The ordinary time/delay
+  // pair from a different node must not be treated as proof of compatibility.
+  const url = mock.providers['provider-0'].testUrl
+  const row = { time: new Date().toISOString(), delay: 46 }
+  mock.proxies[nodes[0]].extra[url] = {
+    alive: true,
+    history: [{ ...row, timeout: 5000, expectedStatus: 204, httpMethod: 'HEAD', pingConfig }],
+  }
+  mock.proxies[nodes[1]].extra[url] = { alive: true, history: [row] }
+  await page.goto(assets.url + '?evidence=1#/proxies')
+  await ready(() => page.evaluate("!!document.querySelector('[data-group-name=Group-000]')"))
+  const reused = await mass()
+  assert.equal(reused.length, 9)
+  assert.ok(reused.every((path) => !decodeURIComponent(path).includes(nodes[0])))
+  assert.equal((await mass(true)).length, 16)
+  pingConfig.destination = 'http://127.0.0.1:1/changed'
+  // The next forced result refreshes the profile. Discard old-profile results.
+  await mass(true)
+  assert.equal((await mass()).length, 10)
+  assert.equal((await mass()).length, 0)
   console.log('AX6S topology: 10/0/0 ordinary, 16 forced, group probes both nested routes')
 } finally {
   await page.close()

@@ -3,7 +3,7 @@ import { driver } from '@/assembly/driver'
 import { IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE, SPEEDTEST_MODE } from '@/constant'
 import { captureBackendOperation } from '@/helper/backend-operation'
 import { dismissNotification, showNotification } from '@/helper/notification'
-import { createProbeCache } from '@/helper/probe-cache'
+import { compatibleCoreSample, createProbeCache, pingProfileKey } from '@/helper/probe-cache'
 import { classifyNewProbe, normalizeExpectedStatus, type ProxyHealth } from '@/helper/proxy-health'
 import { notifyRequestError } from '@/helper/request-error'
 import { i18n } from '@/i18n'
@@ -31,6 +31,8 @@ type ProbeSpec = {
   expected?: string
   timeout: number
   scoped: boolean
+  group?: string
+  profile: string
   revision?: string
 }
 type ProbeResult = { delay?: number; error?: true; measured?: number }
@@ -46,6 +48,7 @@ const probeKey = (probe: ProbeSpec) =>
     probe.timeout,
     probe.revision,
     probe.scoped,
+    probe.profile,
   ])
 const healthKey = (probe: ProbeSpec) => JSON.stringify([probe.provider, probe.name, probe.url])
 const revisionOf = (name: string, provider: string) => {
@@ -64,6 +67,8 @@ const createProbe = (
   return {
     name,
     provider,
+    group: groupName,
+    profile: pingProfileKey(proxyMap.value[groupName ?? name]?.pingConfig),
     revision: revisionOf(name, provider),
     ...getProxyTestSpec(name, groupName, providerName),
     timeout,
@@ -141,7 +146,7 @@ const testIndividualBatch = async (
   for (const probe of probes) {
     const key = healthKey(probe)
     const values = expectations.get(key) ?? new Set()
-    values.add(probe.expected)
+    values.add(JSON.stringify([probe.expected, probe.profile]))
     expectations.set(key, values)
   }
   // A core stores only one health history per node+URL. Conflicting expected
@@ -163,7 +168,10 @@ const testIndividualBatch = async (
         return existing
       }
       if (!force && probe.scoped && !proxyMap.value[probe.name]?.all) {
-        const known = cache.read(key, healthSnapshot(probe))
+        const sample = healthSnapshot(probe)
+        const known =
+          cache.read(key, sample) ??
+          (!IPv6test.value ? compatibleCoreSample(probe, sample) : undefined)
         if (known) {
           cached++
           return known
@@ -196,7 +204,10 @@ const runBatch = async (
 ) => {
   const verdicts = new Map<string, Verdict>()
   if (!probes.length || !owns()) return verdicts
-  const current = (p: ProbeSpec) => owns() && p.revision === revisionOf(p.name, p.provider)
+  const current = (p: ProbeSpec) =>
+    owns() &&
+    p.revision === revisionOf(p.name, p.provider) &&
+    p.profile === pingProfileKey(proxyMap.value[p.group ?? p.name]?.pingConfig)
   const before = new Map<string, ProxyHealth>()
   const results = new Map<string, ProbeResult>()
   const ipv6Tasks = new Map<string, Promise<void>>()
@@ -220,6 +231,7 @@ const runBatch = async (
             provider,
             url: IPV6_TEST_URL,
             timeout: 2000,
+            profile: '',
             scoped: false,
             expected: probe.url === IPV6_TEST_URL ? probe.expected : undefined,
           })
