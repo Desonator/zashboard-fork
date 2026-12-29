@@ -304,6 +304,9 @@ export const createMockServer = async ({
   server.on('upgrade', (req, socket) => {
     if (acceptUpgrade && !acceptUpgrade(req)) return socket.destroy()
     liveSockets.add(socket)
+    // Consume client frames and close the writable side when the peer leaves.
+    socket.on('end', () => socket.destroy())
+    socket.resume()
     socket.on('close', () => {
       liveSockets.delete(socket)
       streamPaths.delete(socket)
@@ -360,6 +363,7 @@ export const createMockServer = async ({
     ...fixture,
     url: `http://127.0.0.1:${actualPort}`,
     port: actualPort,
+    streamPaths: () => [...streamPaths.values()].sort(),
     sendStreamFrame: (path, message) => {
       for (const [socket, pathname] of streamPaths) {
         if (pathname === path && !socket.destroyed) socket.write(websocketFrame(message))

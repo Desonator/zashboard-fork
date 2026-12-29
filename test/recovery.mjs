@@ -128,6 +128,12 @@ try {
       assert.ok(live.state.streams > previousStreams + 1, 'socket did not reopen')
       assert.equal(await activeId(page), uuid)
       assert.equal(await page.evaluate('window.recoveryTestMarker'), 1, 'page reloaded')
+      // Recover immediately, while the old transport still has a retry scheduled.
+      const beforeDrop = live.state.streams
+      live.mock.dropStreams()
+      await until(() => live.state.streams > beforeDrop, 'fresh streams did not start')
+      await sleep(1800)
+      assert.deepEqual(live.mock.streamPaths(), ['/connections', '/logs', '/memory', '/traffic'])
       console.log(`✓ ${uuid}: staleness, fresh snapshot and WebSocket recovery without a reload`)
 
       if (!managed) {

@@ -199,6 +199,9 @@ export const createClashWebSocket = <T>(
   const close = () => {
     closed = true
     debounced.cancel()
+    // reconnectingwebsocket can call open(true) from a pending retry even
+    // after close(), including when this session is disposed inside onclose.
+    websocket.open = () => undefined
     websocket.close()
   }
 
