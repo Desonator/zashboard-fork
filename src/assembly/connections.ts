@@ -73,7 +73,7 @@ export const initConnections = (onDisconnect?: () => void) => {
       return connection
     })
 
-    const closed = Array.from(previousMap.values())
+    const disappeared = previousMap
     previousMap = currentMap
 
     const monitorIdle =
@@ -96,13 +96,17 @@ export const initConnections = (onDisconnect?: () => void) => {
 
     activeConnections.value = active
 
-    const known = new Set(closedConnections.value.map((connection) => connection.id))
-    const reported = (payload.closed ?? []).filter(
-      (connection) => !known.has(connection.id) && !currentMap.has(connection.id),
-    ) as Connection[]
-    const batch = closed.concat(
-      reported.filter((connection) => !closed.some((item) => item.id === connection.id)),
-    )
+    if (!disappeared.size && !payload.closed?.length) return
+    const batch = Array.from(disappeared.values())
+    if (payload.closed?.length) {
+      const known = new Set(closedConnections.value.map((connection) => connection.id))
+      for (const connection of payload.closed) {
+        const id = connection.id
+        if (!known.has(id) && !currentMap.has(id) && !disappeared.has(id)) {
+          batch.push(connection as Connection)
+        }
+      }
+    }
 
     if (batch.length > 0) {
       closedConnections.value = closedConnections.value.concat(batch).slice(-500)

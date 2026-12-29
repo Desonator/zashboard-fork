@@ -349,4 +349,10 @@ watch(
   { immediate: true },
 )
 
-watch(closedBatch, (batch) => saveConnectionHistory(batch))
+watch(closedBatch, (batch) => {
+  if (!batch.length) return
+  // This is a one-shot delivery, not another history buffer. Release the
+  // snapshot even when no further connections close during this session.
+  closedBatch.value = []
+  saveConnectionHistory(batch)
+})

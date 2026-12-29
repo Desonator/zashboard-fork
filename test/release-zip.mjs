@@ -44,6 +44,7 @@ try {
     'connection-route-model.mjs',
     'connection-route.mjs',
     'devices-ui.mjs',
+    'closed-retention.mjs',
     'compat-diagnostics-ui.mjs',
     'compat-health-regressions.mjs',
     'compat-smart-refresh.mjs',

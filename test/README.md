@@ -12,6 +12,7 @@ Zashboard — веб-панель для управления прокси и п
 | Карточка соединения | `pnpm test:connection-route` |
 | Виртуализация и прокрутка | `pnpm test:verify` и `pnpm test:bench` |
 | Нагрузка журналов и память после переходов | `node test/bench-streams.mjs 3` |
+| Массовое закрытие соединений | `node test/closed-retention.mjs` проверяет учёт всех 2000 соединений в IndexedDB и сохранение в памяти только 500 последних исходных объектов после сборки мусора. |
 | Поиск правил | `node test/rules-ui.mjs` |
 | Обзор, глобус, журналы, тема и язык | `node test/dashboard-ui.mjs` |
 | Запуск PWA после остановки сервера и загрузка флагов | `node test/offline-ui.mjs` |
