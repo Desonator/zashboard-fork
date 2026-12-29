@@ -12,6 +12,7 @@ Zashboard — веб-панель для управления прокси и п
 | Карточка соединения | `pnpm test:connection-route` |
 | Виртуализация и прокрутка | `pnpm test:verify` и `pnpm test:bench` |
 | Поиск правил | `node test/rules-ui.mjs` |
+| Обзор, глобус, журналы, тема и язык | `node test/dashboard-ui.mjs` |
 | Размер и ресурсы сборки | `node test/build-assets.mjs all` или `node test/build-assets.mjs none` |
 | Совместимость DNS/маршрутов и Smart-весов | `node test/compat-diagnostics-model.mjs`, `node test/compat-diagnostics-ui.mjs`, `node test/compat-smart-refresh.mjs` |
 | Архив релиза | [Проверка ZIP](#проверка-zip-перед-публикацией) |
