@@ -131,6 +131,9 @@ try {
   assert.ok(full.includes('/proxies/DIRECT/delay'))
   const start = probes().length
   mock.proxies[group(9)].now = nodes[3]
+  const smart = mock.proxies[group(10)]
+  smart.now = nodes[5]
+  smart.fixed = nodes[5]
   await page.evaluate(
     "document.querySelector('[data-group-name=Group-000] .collapse-motion-header .latency-tag').click()",
   )
@@ -148,6 +151,24 @@ try {
       "!document.querySelector('[data-group-name=Group-000] .collapse-motion-header .loading')",
     ),
   )
+  const smartStart = probes().length
+  await page.evaluate(
+    "document.querySelector('[data-group-name=Group-001] .collapse-motion-header .latency-tag').click()",
+  )
+  await ready(() => probes().length > smartStart)
+  await ready(() =>
+    page.evaluate(
+      "!document.querySelector('[data-group-name=Group-001] .collapse-motion-header .loading')",
+    ),
+  )
+  assert.deepEqual(
+    probes()
+      .slice(smartStart)
+      .map((r) => r.path),
+    ['/proxies/Group-010/delay'],
+  )
+  assert.equal(smart.fixed, nodes[5])
+  assert.equal((await mass()).length, 0)
   // A backend may supply a fully described sample. The ordinary time/delay
   // pair from a different node must not be treated as proof of compatibility.
   const url = mock.providers['provider-0'].testUrl
@@ -196,6 +217,16 @@ try {
   } finally {
     await mobile.close()
   }
+  // The four nodes in this selector now have two incompatible profiles
+  // for a single URL history. Do not write contradictory samples there.
+  mock.proxies[group(5)].pingConfig = { ...pingConfig, httpMethod: 'HEAD' }
+  await page.goto(assets.url + '?conflict=1#/proxies')
+  await ready(() => page.evaluate("!!document.querySelector('[data-group-name=Group-000]')"))
+  const unambiguous = await mass()
+  assert.equal(unambiguous.length, 6)
+  for (const name of nodes.slice(0, 4))
+    assert.ok(!unambiguous.some((path) => decodeURIComponent(path).includes(name)))
+  assert.ok(!requests.some((r) => ['DELETE', 'PUT', 'PATCH'].includes(r.method)))
   console.log('AX6S topology: 10/0/0 ordinary, 16 forced, group probes both nested routes')
 } finally {
   await page.close()
