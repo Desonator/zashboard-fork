@@ -90,6 +90,18 @@ const useIndexedDB = (dbKey: string) => {
     return executeTransaction('readwrite', (store) => store.delete(key))
   }
 
+  const deleteKeys = async (keys: string[]) => {
+    const db = await database()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(dbKey, 'readwrite')
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+      const store = tx.objectStore(dbKey)
+      for (const key of keys) store.delete(key)
+    })
+    for (const key of keys) cacheMap.delete(key)
+  }
+
   const getAllKeys = async () => {
     await database()
     return Array.from(cacheMap.keys())
@@ -100,6 +112,7 @@ const useIndexedDB = (dbKey: string) => {
     get,
     del,
     getAllKeys,
+    deleteKeys,
     isExists,
     clear,
   }
@@ -243,6 +256,8 @@ export const getConnectionHistoryFromIndexedDB = async (
   }
 }
 
-export const clearConnectionHistoryFromIndexedDB = async () => {
-  return connectionHistoryDB.clear()
+export const clearConnectionHistoryFromIndexedDB = async (uuid: string) => {
+  return connectionHistoryDB.deleteKeys(
+    Object.values(ConnectionHistoryType).map((type) => `${uuid}-${type}`),
+  )
 }

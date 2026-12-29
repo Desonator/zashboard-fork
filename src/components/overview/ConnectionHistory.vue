@@ -138,6 +138,7 @@ import SelectInput from '@/components/common/SelectInput.vue'
 import { showNotification } from '@/helper/notification'
 import { getIPLabelFromMap } from '@/helper/source-ip'
 import { useStorage } from '@/composables/use-storage'
+import { activeUuid } from '@/store/setup'
 import { useTooltip } from '@/composables/use-tooltip'
 import { prettyBytesHelper } from '@/helper/utils'
 import VirtualTable from '@/components/common/VirtualTable.vue'
@@ -150,7 +151,7 @@ import {
 import { QuestionMarkCircleIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import type { ColumnDef } from '@tanstack/vue-table'
 import dayjs from 'dayjs'
-import { computed, h, onMounted, ref } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DialogWrapper from '../common/DialogWrapper.vue'
 import ProxyName from '../proxies/ProxyName.vue'
@@ -270,12 +271,14 @@ const columns = computed<ColumnDef<ConnectionHistoryData>[]>(() => {
 })
 
 const showClearDialog = ref(false)
+const intervalKey = 'config/connection-history-auto-cleanup-interval'
+const legacyInterval = useStorage<AutoCleanupInterval>(intervalKey, AutoCleanupInterval.Month)
 const autoCleanupInterval = useStorage<AutoCleanupInterval>(
-  'config/connection-history-auto-cleanup-interval',
-  AutoCleanupInterval.Month,
+  computed(() => `${intervalKey}:${activeUuid.value}`),
+  legacyInterval.value,
 )
 const startTime = useStorage<number>(
-  'cache/connection-history-stats-start-time',
+  computed(() => `cache/connection-history-stats-start-time:${activeUuid.value}`),
   Date.now(),
   undefined,
   {
@@ -304,6 +307,8 @@ const getCleanupIntervalMs = (interval: AutoCleanupInterval): number => {
 }
 
 const checkAndPerformAutoCleanup = async () => {
+  const owner = activeUuid.value
+  if (!owner) return
   if (autoCleanupInterval.value === AutoCleanupInterval.Never) {
     return
   }
@@ -315,7 +320,7 @@ const checkAndPerformAutoCleanup = async () => {
   if (timeSinceLastCleanup >= intervalMs) {
     try {
       await clearConnectionHistory()
-      startTime.value = now
+      if (activeUuid.value === owner) startTime.value = now
     } catch (error) {
       console.error('Failed to perform auto cleanup:', error)
     }
@@ -323,8 +328,11 @@ const checkAndPerformAutoCleanup = async () => {
 }
 
 const handleClearHistory = async () => {
+  const owner = activeUuid.value
+  if (!owner) return
   try {
     await clearConnectionHistory()
+    if (activeUuid.value !== owner) return
     startTime.value = Date.now()
     showClearDialog.value = false
     showNotification({
@@ -340,7 +348,12 @@ const handleClearHistory = async () => {
   }
 }
 
-onMounted(() => {
-  checkAndPerformAutoCleanup()
-})
+watch(
+  activeUuid,
+  () => {
+    showClearDialog.value = false
+    checkAndPerformAutoCleanup()
+  },
+  { immediate: true, flush: 'post' },
+)
 </script>

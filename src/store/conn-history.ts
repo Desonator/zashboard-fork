@@ -274,11 +274,13 @@ export const initAggregatedDataMap = () => {
   return startSession(targetUuid, true, () => loadHistoryMaps(targetUuid))
 }
 
-export const clearConnectionHistory = () =>
-  startSession(uuid(), false, async () => {
-    await clearConnectionHistoryFromIndexedDB()
+export const clearConnectionHistory = () => {
+  const owner = uuid()
+  return startSession(owner, false, async () => {
+    await clearConnectionHistoryFromIndexedDB(owner)
     return createAggregationMaps()
   })
+}
 
 export const aggregateConnections = (
   connections: Connection[],
