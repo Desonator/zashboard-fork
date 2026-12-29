@@ -87,7 +87,12 @@ import { usePaddingForViews } from '@/composables/use-padding-for-views'
 import { disableProxiesPageScroll, renderProxiesPageItems } from '@/helper/proxies'
 import { PROXY_TAB_TYPE } from '@/constant'
 import { isMiddleScreen } from '@/helper/utils'
-import { fetchProxies, hasSmartGroup, initSmartWeights } from '@/assembly/proxies'
+import {
+  fetchProxies,
+  groupsNeedProviderHistory,
+  hasSmartGroup,
+  initSmartWeights,
+} from '@/assembly/proxies'
 import {
   disableProxiesPageTextSelect,
   displaySmartStatusBar,
@@ -125,11 +130,11 @@ const refreshProxyData = async (forceProviders = false) => {
 
   proxyRefreshInProgress = true
   const owns = captureBackendOperation()
-  // Group snapshots are light and refresh every 10 s. Provider members are
-  // separate API data; keep them fresh on the Provider tab, otherwise refresh
-  // at most every 30 s. Explicit tests and actions still fetch both immediately.
+  // Keep the slower provider cadence when /proxies already covers group
+  // members. Reuse the visible page tick for provider-only histories.
   const refreshProviders =
     forceProviders ||
+    groupsNeedProviderHistory.value ||
     proxiesTabShow.value === PROXY_TAB_TYPE.PROVIDER ||
     Date.now() - providerRefreshAt >= PROVIDER_REFRESH_INTERVAL
   try {

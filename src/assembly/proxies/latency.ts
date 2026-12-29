@@ -13,7 +13,9 @@ import { shallowReactive } from 'vue'
 import { fetchProxies } from './actions'
 import {
   getNowProxyNodeName,
+  getProvider,
   getProviderNameByProxy,
+  getProviderProxy,
   getProxyHealthForUrl,
   getProxyTestSpec,
   getTestUrl,
@@ -21,7 +23,6 @@ import {
   isLatencyTestable,
   proxyGroupList,
   proxyMap,
-  proxyProviederList,
 } from './state'
 
 type ProbeSpec = {
@@ -52,8 +53,9 @@ const probeKey = (probe: ProbeSpec) =>
   ])
 const healthKey = (probe: ProbeSpec) => JSON.stringify([probe.provider, probe.name, probe.url])
 const revisionOf = (name: string, provider: string) => {
-  const p = provider && proxyProviederList.value.find((item) => item.name === provider)
-  return JSON.stringify([p && p.updatedAt, p && p.id, proxyMap.value[name]?.id, IPv6test.value])
+  const p = getProvider(provider)
+  const node = provider ? getProviderProxy(provider, name) : proxyMap.value[name]
+  return JSON.stringify([p?.updatedAt, p?.id, !!node, node?.id, IPv6test.value])
 }
 const createProbe = (
   proxyName: string,

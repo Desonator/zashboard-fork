@@ -7,6 +7,7 @@ import { serveDirectory } from './lib/static-server.mjs'
 import { createMockServer } from './mock-server.mjs'
 
 const requests = []
+let providerOnly = false
 const mock = await createMockServer({
   groups: 11,
   nodes: 10,
@@ -14,6 +15,13 @@ const mock = await createMockServer({
   connections: 0,
   beforeRequest(req, res, path) {
     requests.push({ path, method: req.method })
+    if (providerOnly && path === '/proxies') {
+      const proxies = { ...mock.proxies }
+      for (const name of mock.nodeNames) delete proxies[name]
+      res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' })
+      res.end(JSON.stringify({ proxies }))
+      return true
+    }
     return false
   },
 })
@@ -228,6 +236,51 @@ try {
     assert.ok(!unambiguous.some((path) => decodeURIComponent(path).includes(name)))
   assert.ok(!requests.some((r) => ['DELETE', 'PUT', 'PATCH'].includes(r.method)))
   console.log('AX6S topology: 10/0/0 ordinary, 16 forced, group probes both nested routes')
+  mock.proxies[group(5)].pingConfig = pingConfig
+  providerOnly = true
+  await page.goto(assets.url + '?provider-only=1#/proxies')
+  await ready(() => page.evaluate(`!!document.querySelector('${header}')`))
+  assert.equal((await mass()).length, 10)
+  await page.evaluate(`document.querySelector('${header}').click()`)
+  await ready(() => page.evaluate(`!!document.querySelector('${tag}')`))
+  const beforeAuto = probes().length
+  // Establish a completed provider tick even if the initial page refresh
+  // overlapped the session snapshot and was suppressed.
+  const countProviders = () => requests.filter((r) => r.path === '/providers/proxies').length
+  const loaded = countProviders()
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await ready(() => countProviders() > loaded)
+  await page.evaluate('new Promise(resolve=>setTimeout(()=>resolve(true),250))')
+  mock.proxies[nodes[0]].extra[testUrl] = {
+    alive: true,
+    history: [{ time: new Date().toISOString(), delay: 123 }],
+  }
+  assert.notEqual(
+    await waitFor(
+      () =>
+        page.evaluate(
+          `[...document.querySelectorAll('${tag}')].some(el=>el.innerText.trim()==='123')`,
+        ),
+      { timeout: 16000 },
+    ),
+    null,
+    'provider-only result missed the next visible refresh',
+  )
+  assert.equal(probes().length, beforeAuto, 'polling triggered active checks')
+  const changed = await mass()
+  assert.equal(changed.length, 1)
+  assert.ok(decodeURIComponent(changed[0]).includes(nodes[0]))
+  mock.providers['provider-0'].updatedAt = new Date().toISOString()
+  const previous = countProviders()
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await ready(() => countProviders() > previous)
+  await page.evaluate(
+    'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))',
+  )
+  assert.equal((await mass()).length, 10, 'subscription revision must expire every old probe')
+  console.log(
+    'Provider-only automatic update: zero background probes, one changed node, full revision reset',
+  )
 } finally {
   await page.close()
   browser.close()

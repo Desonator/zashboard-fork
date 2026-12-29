@@ -16,6 +16,7 @@ import { initSatistic, stopSatistic } from './overview'
 import {
   clearSmartWeights,
   fetchProxies,
+  groupsNeedProviderHistory,
   proxyGroupList,
   proxyMap,
   proxyProviederList,
@@ -219,6 +220,7 @@ export const startBackendSession = async () => {
   if (sessionBackend !== backend) {
     // A different profile must never expose actionable data from the old controller.
     proxyGroupList.value = []
+    groupsNeedProviderHistory.value = false
     proxyMap.value = {}
     proxyProviederList.value = []
     rules.value = []

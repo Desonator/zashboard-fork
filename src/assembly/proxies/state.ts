@@ -11,6 +11,7 @@ export const proxyGroupList = ref<string[]>([])
 export const proxyMap = ref<Record<string, Proxy>>({})
 export const IPv6Map = ref<Record<string, boolean>>({})
 export const proxyProviederList = ref<ProxyProvider[]>([])
+export const groupsNeedProviderHistory = ref(false)
 
 export type LatencyMap = Map<string, number>
 
@@ -23,7 +24,8 @@ const providerIndex = computed(
       ]),
     ),
 )
-const getProvider = (name?: string) => (name ? providerIndex.value.get(name)?.provider : undefined)
+export const getProvider = (name?: string) =>
+  name ? providerIndex.value.get(name)?.provider : undefined
 export const getProviderProxy = (provider: string, name: string) =>
   providerIndex.value.get(provider)?.nodes.get(name)
 

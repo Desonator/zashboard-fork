@@ -9,7 +9,14 @@ import { activeBackend } from '@/store/setup'
 import type { Proxy } from '@/types'
 import last from 'lodash/last.js'
 import { clearSmartWeights, initSmartWeights } from './smart'
-import { canPinProxyGroup, IPv6Map, proxyGroupList, proxyMap, proxyProviederList } from './state'
+import {
+  canPinProxyGroup,
+  groupsNeedProviderHistory,
+  IPv6Map,
+  proxyGroupList,
+  proxyMap,
+  proxyProviederList,
+} from './state'
 
 const getIPv6FromExtra = (proxy: Proxy) => {
   const ipv6History = proxy.extra?.[IPV6_TEST_URL]?.history
@@ -55,9 +62,14 @@ export const fetchProxies = async (
 
     const sortIndex = proxies[GLOBAL]?.all ?? []
     const allProviderProxies: Record<string, Proxy> = {}
+    const previousProviders = new Map(proxyProviederList.value.map((p) => [p.name, p]))
 
     for (const provider of providers) {
+      const previous = previousProviders.get(provider.name)
+      const changed =
+        previous && (previous.updatedAt !== provider.updatedAt || previous.id !== provider.id)
       for (const proxy of provider.proxies) {
+        if (changed || proxyMap.value[proxy.name]?.id !== proxy.id) delete IPv6Map.value[proxy.name]
         proxy['provider-name'] ||= provider.name
         allProviderProxies[proxy.name] = proxy
       }
@@ -86,6 +98,14 @@ export const fetchProxies = async (
       })
       .map((proxy) => proxy.name)
 
+    // Some cores omit provider members from /proxies. Polling only group
+    // snapshots would leave their cards and cache unaware of automatic tests.
+    groupsNeedProviderHistory.value = proxyGroupList.value.some((group) =>
+      proxies[group]?.all?.some((name) => !proxies[name] && !!allProviderProxies[name]),
+    )
+    for (const name of Object.keys(IPv6Map.value)) {
+      if (!proxyMap.value[name]) delete IPv6Map.value[name]
+    }
     if ('providerSupport' in payload) proxyProviderSupport.value = payload.providerSupport
     proxyProviederList.value = providers
 
