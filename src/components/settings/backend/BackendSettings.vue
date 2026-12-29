@@ -90,10 +90,17 @@
       </div>
     </template>
 
-    <template v-if="showDnsDiagnostics">
+    <template v-if="showDnsDiagnostics || showPanelDiagnostics">
       <div class="settings-section-label">{{ $t('settingsSectionDiagnostics') }}</div>
       <div class="settings-grid">
         <SettingItem
+          :setting-key="k.panelDiagnostics"
+          class="py-3"
+        >
+          <PanelDiagnostics />
+        </SettingItem>
+        <SettingItem
+          v-if="showDnsDiagnostics"
           :setting-key="k.DNSQuery"
           class="py-3"
         >
@@ -113,6 +120,7 @@ import BackendVersion from '@/components/common/BackendVersion.vue'
 import BackendSwitch from '@/components/settings/backend/BackendSwitch.vue'
 import DaeGeoDataPanel from '@/components/dae/DaeGeoDataPanel.vue'
 import DaeRuntimePanel from '@/components/dae/DaeRuntimePanel.vue'
+import PanelDiagnostics from './PanelDiagnostics.vue'
 import DnsDiagnostics from '@/components/settings/backend/DnsDiagnostics.vue'
 import SettingItem from '@/components/settings/SettingItem.vue'
 import { backendActions } from '@/helper/backend-actions'
@@ -125,6 +133,7 @@ import { computed } from 'vue'
 const k = BACKEND_ITEM_KEYS
 
 const isVisibleBackendSwitch = useIsSettingVisible(k.backend)
+const showPanelDiagnostics = useIsSettingVisible(k.panelDiagnostics)
 const isVisibleDnsQuery = useIsSettingVisible(k.DNSQuery)
 const isVisibleDaeRuntime = useIsSettingVisible(k.daeRuntime)
 const isVisibleDaeGeoData = useIsSettingVisible(k.daeGeoData)
@@ -154,6 +163,7 @@ const hasVisibleItems = computed(
     hasVisibleActions.value ||
     showDaeRuntime.value ||
     showDaeGeoData.value ||
+    showPanelDiagnostics.value ||
     showDnsDiagnostics.value,
 )
 </script>

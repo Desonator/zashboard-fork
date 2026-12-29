@@ -95,6 +95,12 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         keywords: ['dae', 'geodata', 'geosite', 'geoip'],
       },
       {
+        key: `${SETTINGS_MENU_KEY.backend}.panelDiagnostics`,
+        label: 'panelDiagnostics',
+        section: 'settingsSectionDiagnostics',
+        keywords: ['websocket', 'api', 'storage', 'cache', 'json'],
+      },
+      {
         key: `${SETTINGS_MENU_KEY.backend}.dnsQuery`,
         label: 'DNSQuery',
         section: 'settingsSectionDiagnostics',

@@ -49,6 +49,7 @@ export const compatibleCoreSample = (
 export const createProbeCache = (capacity = 2048) => {
   const entries = new Map<string, { time: string; delay: number; measured: number }>()
   return {
+    size: () => entries.size,
     clear: () => entries.clear(),
     forget: (key: string) => entries.delete(key),
     remember(key: string, health: ProxyHealth, measured: number) {

@@ -153,6 +153,12 @@ const pendingIPv6 = new Map<string, Promise<void>>()
 // Keep the reservation through history publication, including time in the limiter.
 const pending = shallowReactive(new Map<string, Promise<Verdict>>())
 let refreshQueue = Promise.resolve(false)
+export const probeCacheStats = () => ({
+  latency: cache.size(),
+  ipv6: ipv6Cache.size(),
+  pending: pending.size,
+  pendingIPv6: pendingIPv6.size,
+})
 export const resetLatencyTests = () => {
   lastMassProbe.value = undefined
   pending.clear()

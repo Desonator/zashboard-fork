@@ -1,4 +1,5 @@
 import type { ProbeResult } from '@/helper/connectivity'
+import { trackChannel, type ClashChannel } from '@/helper/stream-diagnostics'
 import { getUrlFromBackend } from '@/helper/utils'
 import { activeBackend } from '@/store/setup'
 import type {
@@ -155,7 +156,7 @@ export const queryDNSAPI = (params: { name: string; type: string }) => {
 }
 
 export const createClashWebSocket = <T>(
-  url: string,
+  url: ClashChannel,
   searchParams?: Record<string, string>,
   onDisconnect?: () => void,
 ) => {
@@ -173,9 +174,11 @@ export const createClashWebSocket = <T>(
   const data = shallowRef<T>()
   const websocket = new ReconnectingWebSocket(resurl.toString())
 
+  const channel = trackChannel(url, () => websocket.readyState)
   let opened = false
   let closed = false
   websocket.onopen = () => {
+    channel.opened()
     opened = !closed
   }
   websocket.onclose = () => {
@@ -187,8 +190,10 @@ export const createClashWebSocket = <T>(
     if (closed) return
     try {
       const parsed = JSON.parse(message)
-      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed))
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        channel.received()
         data.value = parsed
+      }
     } catch {
       // A malformed frame must not crash the UI or replace the last valid snapshot.
     }
@@ -198,6 +203,7 @@ export const createClashWebSocket = <T>(
 
   const close = () => {
     closed = true
+    channel.dispose()
     debounced.cancel()
     // reconnectingwebsocket can call open(true) from a pending retry even
     // after close(), including when this session is disposed inside onclose.
