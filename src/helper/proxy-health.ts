@@ -49,6 +49,22 @@ export const readProxyHealth = (node?: ProxyHealthSource, url?: string): ProxyHe
   }
 }
 
+// Computed on demand for the open tooltip. The age of a measurement says
+// nothing about eligibility, particularly with randomized ping-config slots.
+export const summarizeProbeHistory = (health: ProxyHealth, now = Date.now()) => {
+  const rows = health.history
+    .slice(-12)
+    .filter((row) => Number.isFinite(row?.delay) && row.delay >= 0)
+  const passed = rows.filter((row) => row.delay > 0).length
+  const age = now - Date.parse(health.lastAttempt?.time ?? '')
+  return {
+    rows,
+    passed,
+    percent: rows.length ? Math.round((100 * passed) / rows.length) : undefined,
+    ageSeconds: age >= 0 ? Math.floor(age / 1000) : undefined,
+  }
+}
+
 export const normalizeExpectedStatus = (expected?: string | number) => {
   const value =
     typeof expected === 'number' || typeof expected === 'string' ? String(expected).trim() : ''

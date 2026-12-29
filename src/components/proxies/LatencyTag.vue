@@ -37,6 +37,8 @@
 <script setup lang="ts">
 import { NOT_CONNECTED } from '@/constant'
 import { getColorForLatency } from '@/helper'
+import { summarizeProbeHistory } from '@/helper/proxy-health'
+import { fromNow } from '@/helper/utils'
 import { useTooltip } from '@/composables/use-tooltip'
 import { getProxyHealth, proxyMap } from '@/assembly/proxies'
 import { BoltIcon } from '@heroicons/vue/24/outline'
@@ -105,7 +107,26 @@ const handlerHistoryTip = (e: Event) => {
           : 'healthLastFailed',
     ),
   )
-  if (sample.lastSuccess) {
+  const summary = summarizeProbeHistory(sample)
+  if (summary.ageSeconds !== undefined && sample.lastAttempt) {
+    const age =
+      summary.ageSeconds < 60
+        ? t('probeSecondsAgo', { seconds: summary.ageSeconds })
+        : fromNow(sample.lastAttempt.time)
+    addLine(t('probeAge', { age }))
+  }
+  const interval = pingConfig?.interval
+  if (typeof interval === 'number' && Number.isFinite(interval) && interval > 0)
+    addLine(t('probeInterval', { seconds: interval }))
+  if (summary.percent !== undefined)
+    addLine(
+      t('probeSuccessShare', {
+        passed: summary.passed,
+        total: summary.rows.length,
+        percent: summary.percent,
+      }),
+    )
+  if (sample.lastSuccess && dayjs(sample.lastSuccess.time).isValid()) {
     addLine(
       t('healthLastSuccessful', {
         time: dayjs(sample.lastSuccess.time).format('YYYY-MM-DD HH:mm:ss'),
@@ -114,12 +135,13 @@ const handlerHistoryTip = (e: Event) => {
       'text-base-content/60',
     )
   }
-  for (const item of sample.history.slice(-12)) {
+  for (const item of summary.rows) {
     const row = document.createElement('div')
     const time = document.createElement('span')
     const delay = document.createElement('span')
     row.classList.add('flex', 'items-center', 'justify-between', 'gap-2')
-    time.textContent = dayjs(item.time).format('YYYY-MM-DD HH:mm:ss')
+    time.textContent =
+      item.time && dayjs(item.time).isValid() ? dayjs(item.time).format('YYYY-MM-DD HH:mm:ss') : '—'
     time.classList.add('text-base-content/60', 'whitespace-nowrap')
     delay.textContent = item.delay > NOT_CONNECTED ? `${item.delay}ms` : t('healthLastFailed')
     delay.className =

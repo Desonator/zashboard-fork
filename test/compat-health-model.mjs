@@ -8,6 +8,7 @@ import {
   classifyNewProbe,
   normalizeExpectedStatus,
   readProxyHealth,
+  summarizeProbeHistory,
 } from '../src/helper/proxy-health.ts'
 
 const good = 'http://127.0.0.1/ping'
@@ -68,6 +69,15 @@ const node = {
   extra: { [good]: { alive: true, history: [success, failure] } },
 }
 const sampled = readProxyHealth(node, good)
+const summary = summarizeProbeHistory(sampled, Date.parse(failure.time) + 111400)
+assert.equal(summary.ageSeconds, 111)
+assert.equal(summary.percent, 50)
+assert.equal(summary.passed, 1)
+assert.equal(summarizeProbeHistory(sampled, 0).ageSeconds, undefined)
+assert.equal(summarizeProbeHistory(readProxyHealth()).percent, undefined)
+const oldSuccess = readProxyHealth({ history: [failure, ...Array(12).fill(success)] })
+assert.equal(summarizeProbeHistory(oldSuccess).percent, 100)
+assert.equal(oldSuccess.state, 'passed')
 assert.equal(sampled.alive, true, 'sampling=2 still eligible despite last failure')
 assert.equal(sampled.state, 'failed')
 assert.equal(sampled.latency, 0)

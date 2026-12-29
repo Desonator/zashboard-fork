@@ -70,6 +70,16 @@ try {
     method: 'POST',
     body: JSON.stringify({ stableLatency: true }),
   })
+  const testUrl = mock.providers['provider-0'].testUrl
+  for (const n of nodes) {
+    mock.proxies[n].extra[testUrl] = {
+      alive: true,
+      history: [
+        { time: new Date(Date.now() - 180000).toISOString(), delay: 0 },
+        { time: new Date(Date.now() - 111000).toISOString(), delay: 42 },
+      ],
+    }
+  }
   const profile = {
     uuid: 'routes',
     type: 'clash',
@@ -88,6 +98,26 @@ try {
   })
   await page.goto(assets.url + '#/proxies')
   await ready(() => page.evaluate("!!document.querySelector('[data-group-name=Group-000]')"))
+  const header = '[data-group-name=Group-000] .collapse-motion-header'
+  const tag = '[data-group-name=Group-000] .proxies-scrollable-parent .latency-tag'
+  await page.evaluate(`document.querySelector('${header}').click()`)
+  await ready(() => page.evaluate(`!!document.querySelector('${tag}')`))
+  assert.equal(
+    await page.evaluate(`document.querySelector('${tag}').dataset.healthState`),
+    'passed',
+  )
+  await page.evaluate(
+    `document.querySelector('${tag}').dispatchEvent(new MouseEvent('mouseenter'))`,
+  )
+  await ready(() =>
+    page.evaluate("document.querySelector('.tippy-content')?.textContent.includes('Last probe ·')"),
+  )
+  const tooltip = await page.evaluate("document.querySelector('.tippy-content').textContent")
+  assert.match(tooltip, /Core interval · 60s/)
+  assert.match(tooltip, /Passed · 1 of 2 \(50%\)/)
+  assert.doesNotMatch(tooltip, /Invalid Date/)
+  assert.equal(probes().length, 0)
+  await page.evaluate(`document.querySelector('${header}').click()`)
   const batches = [await mass(), await mass(), await mass()]
   assert.deepEqual(
     batches.map((b) => b.length),
@@ -138,6 +168,34 @@ try {
   await mass(true)
   assert.equal((await mass()).length, 10)
   assert.equal((await mass()).length, 0)
+  const mobile = await browser.newPage({ width: 360, height: 800, mobile: true })
+  try {
+    await mobile.call('Page.addScriptToEvaluateOnNewDocument', {
+      source: "localStorage.setItem('config/language','ru-RU')",
+    })
+    await mobile.goto(assets.url + '?mobile=1#/proxies')
+    const target = '[data-group-name=Group-000] .latency-tag'
+    await ready(() => mobile.evaluate(`!!document.querySelector('${target}')`))
+    await mobile.evaluate(
+      `document.querySelector('${target}').dispatchEvent(new MouseEvent('mouseenter'))`,
+    )
+    await ready(() =>
+      mobile.evaluate(
+        "document.querySelector('.tippy-content')?.textContent.includes('Интервал ядра · 60 с')",
+      ),
+    )
+    await ready(() =>
+      mobile.evaluate("document.querySelector('.tippy-box')?.dataset.state==='visible'"),
+    )
+    assert.ok(
+      await mobile.evaluate(`(()=>{
+      const box=document.querySelector('.tippy-box').getBoundingClientRect()
+      return box.left>=0 && box.right<=innerWidth+1
+    })()`),
+    )
+  } finally {
+    await mobile.close()
+  }
   console.log('AX6S topology: 10/0/0 ordinary, 16 forced, group probes both nested routes')
 } finally {
   await page.close()
