@@ -39,6 +39,7 @@ try {
     'verify.mjs',
     'rules-ui.mjs',
     'dashboard-ui.mjs',
+    'offline-ui.mjs',
     'connection-route-model.mjs',
     'connection-route.mjs',
     'devices-ui.mjs',

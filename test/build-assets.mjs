@@ -17,6 +17,9 @@ for (const file of files) {
   sizes[ext] = (sizes[ext] ?? 0) + data.length
   total += data.length
   compressed += deflateRawSync(data).length
+  if (['.woff', '.woff2', '.ttf'].includes(ext)) {
+    assert.ok(sw.includes(file.replaceAll('\\', '/')), `Font not precached: ${file}`)
+  }
   if (ext !== '.css') continue
   const css = data.toString()
   for (const [, face] of css.matchAll(/@font-face\s*\{([^}]+)\}/g)) {
