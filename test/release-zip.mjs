@@ -6,6 +6,15 @@ import { join, resolve } from 'node:path'
 
 const archive = resolve(process.argv[2] ?? 'dist-no-fonts.zip')
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const changelog = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8')
+if (
+  !changelog
+    .split(/\r?\n/)
+    .find((line) => line.startsWith('## '))
+    ?.startsWith(`## [${manifest.version}](`)
+) {
+  throw new Error('Latest changelog entry must match the release version')
+}
 const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'))
 if (
   process.env.GITHUB_REF_TYPE === 'tag' &&

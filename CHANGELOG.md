@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.30.37](https://github.com/Desonator/zashboard-fork/compare/v3.30.36...v3.30.37) (2026-12-29)
+
+* Reduce bundled assets and JavaScript, cache fonts for offline use and check image and flag rendering.
+* Bound pending log updates, release closed connection batches and prevent duplicate streams after reconnecting.
+* Expand desktop and mobile release checks and add a read-only benchmark for real controllers.
+
 ## [3.30.36](https://github.com/Desonator/zashboard-fork/compare/v3.30.35...v3.30.36) (2026-12-29)
 
 * Monitor devices by source IP, view live transfer charts, search connections and inspect routes. Totals cover active and recently closed connections visible to the core.
