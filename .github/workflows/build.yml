@@ -35,6 +35,7 @@ jobs:
         run: |
           pnpm test:runtime-regressions
           node test/clash-runtime.mjs
+          node test/controller-policy.mjs
           node test/connection-route-model.mjs
           node test/device-monitor.mjs
           node test/smart-analytics.mjs
