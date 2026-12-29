@@ -80,7 +80,7 @@ import {
   highlightedProxyNode,
   scrollNodeIntoViewKey,
 } from '@/helper/proxies-scroll'
-import { proxyLatencyTest } from '@/assembly/proxies'
+import { isLatencyPending, proxyLatencyTest } from '@/assembly/proxies'
 import { getIPv6ByName, getProviderProxy, proxyMap } from '@/assembly/proxies'
 import { IPv6test, proxyCardSize, proxySortType, truncateProxyName } from '@/store/settings'
 import { computed, inject, nextTick, ref } from 'vue'
@@ -103,7 +103,9 @@ const node = computed(() =>
     ? (getProviderProxy(props.providerName, props.name) ?? proxyMap.value[props.name])
     : proxyMap.value[props.name],
 )
-const isLatencyTesting = ref(false)
+const isLatencyTesting = computed(() =>
+  isLatencyPending(props.name, props.groupName, props.providerName),
+)
 const typeFormatter = (type: string) => {
   type = type.toLowerCase()
   type = type.replace('shadowsocks', 'ss')
@@ -222,13 +224,7 @@ const cardClass = computed(() => [
 const handlerLatencyTest = async () => {
   if (isLatencyTesting.value) return
 
-  isLatencyTesting.value = true
-  try {
-    await proxyLatencyTest(props.name, props.groupName, props.providerName)
-    isLatencyTesting.value = false
-  } catch {
-    isLatencyTesting.value = false
-  }
+  await proxyLatencyTest(props.name, props.groupName, props.providerName)
 
   if ([PROXY_SORT_TYPE.LATENCY_ASC, PROXY_SORT_TYPE.LATENCY_DESC].includes(proxySortType.value)) {
     highlightProxyNode(props.name)

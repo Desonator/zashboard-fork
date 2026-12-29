@@ -19,6 +19,7 @@ import {
   proxyGroupList,
   proxyMap,
   proxyProviederList,
+  resetLatencyTests,
 } from './proxies'
 import { fetchRules, ruleProviderList, rules } from './rules'
 import {
@@ -204,6 +205,7 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
 
 export const startBackendSession = async () => {
   const id = (sessionId = nextBackendLinkEpoch())
+  resetLatencyTests()
   resetClashRuntime()
   clearSmartWeights()
   const backend = activeBackend.value

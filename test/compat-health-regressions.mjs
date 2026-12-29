@@ -148,6 +148,44 @@ try {
   )
   console.log('Mass testing deduped by provider/node/URL/expected-status:', probes)
 
+  await click(groupSelector('Group-002') + ' .collapse-motion-header')
+  await until(
+    async () => (await groupInfo('Group-002')).cards.length === 2,
+    'duplicate cards missing',
+  )
+  const control = (latencyValue, latencyDelayMs = 0) =>
+    fetch(mock.url + '/__mock/control', {
+      method: 'POST',
+      body: JSON.stringify({ latencyValue, latencyDelayMs }),
+    })
+  await control(38, 900)
+  const card = (index) =>
+    groupSelector('Group-00' + index) + ' .proxies-scrollable-parent .latency-tag'
+  const simultaneous = requests.length
+  await click(card(0))
+  await click(card(2))
+  await until(
+    () =>
+      page.evaluate(
+        `!!document.querySelector('${card(0)} .loading') && !!document.querySelector('${card(2)} .loading')`,
+      ),
+    'shared loading state missing',
+  )
+  await until(
+    async () =>
+      (await groupInfo('Group-000')).cards[0].value === '38' &&
+      (await groupInfo('Group-002')).cards[0].value === '38',
+    'shared measurement missing',
+  )
+  assert.equal(probeRequests(simultaneous).length, 1, 'simultaneous clicks must share a probe')
+  await control(41)
+  await click(card(2))
+  await until(
+    async () => (await groupInfo('Group-000')).cards[0].value === '41',
+    'manual retest must force a new sample',
+  )
+  assert.equal(probeRequests(simultaneous).length, 2)
+
   await click('[role=tab][data-value=proxyProvider]')
   await until(
     () =>
