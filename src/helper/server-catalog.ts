@@ -91,14 +91,15 @@ export const serverCatalog = (
 }
 
 type Flow = Pick<Connection, 'id' | 'chains' | 'download' | 'upload'>
+export const serverOwners = (rows: ServerRow[]) =>
+  new Map(rows.filter((r) => r.owner).map((r) => [r.node.name, r.key]))
 export const serverUsage = <T extends Flow>(
-  rows: ServerRow[],
+  owners: ReadonlyMap<string, string>,
   active: readonly T[],
   providerOf?: (flow: T) => string | undefined,
 ) => {
   const usage = new Map<string, { active: number; bytes: number }>()
   const seen = new Set<string>()
-  const owners = new Map(rows.filter((r) => r.owner).map((r) => [r.node.name, r.key]))
   const bytes = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0)
   for (const flow of active) {
     const name = flow.chains?.[0]

@@ -10,7 +10,7 @@ import {
 } from '@/assembly/proxies'
 import { useCtrlsBar } from '@/composables/use-ctrls-bar'
 import { PROXY_SORT_TYPE, PROXY_TAB_TYPE, ROUTE_NAME, SETTINGS_MENU_KEY } from '@/constant'
-import { renderProxiesPageItems } from '@/helper/proxies'
+import { proxyTabs, renderProxiesPageItems } from '@/helper/proxies'
 import { isProxyNodeSearchMode, toggleProxySearchMode } from '@/helper/proxy-search'
 import { getMinCardWidth } from '@/helper/utils'
 import { proxiesFilter, proxiesTabShow } from '@/store/proxies'
@@ -77,9 +77,7 @@ export default defineComponent({
       }
     }
 
-    const hasProviders = computed(() => {
-      return proxyProviederList.value.length > 0
-    })
+    const showTabs = computed(() => proxyTabs.value.length > 1)
 
     const foldersUiVisible = computed(
       () => isProxyFolderModeActive.value && proxiesTabShow.value === PROXY_TAB_TYPE.PROXIES,
@@ -132,13 +130,15 @@ export default defineComponent({
     }
 
     const tabsWithNumbers = computed(() => {
-      return Object.values(PROXY_TAB_TYPE).map((type) => {
+      return proxyTabs.value.map((type) => {
         return {
           type,
           count:
             type === PROXY_TAB_TYPE.PROXIES
               ? proxyGroupList.value.length
-              : proxyProviederList.value.length,
+              : type === PROXY_TAB_TYPE.PROVIDER
+                ? proxyProviederList.value.length
+                : undefined,
         }
       })
     })
@@ -149,11 +149,21 @@ export default defineComponent({
           onUpdate:modelValue={(value) => (proxiesTabShow.value = value as PROXY_TAB_TYPE)}
           options={tabsWithNumbers.value.map(({ type, count }) => ({
             value: type,
-            label: t(type),
+            label: t(
+              type === PROXY_TAB_TYPE.PROVIDER && !isLargeCtrlsBar.value
+                ? 'catalogProviders'
+                : type,
+            ),
             count,
           }))}
         />
       )
+      if (proxiesTabShow.value === PROXY_TAB_TYPE.SERVERS)
+        return (
+          <CtrlsBar solid>
+            <div class="p-2">{tabs}</div>
+          </CtrlsBar>
+        )
       const manageEntriesIcon = (can('entryManage') || can('groupConfigPatch')) && (
         <>
           <button
@@ -407,7 +417,7 @@ export default defineComponent({
 
       const content = !isLargeCtrlsBar.value ? (
         <div class="flex flex-col gap-2 p-2">
-          {hasProviders.value && (
+          {showTabs.value && (
             <div class="flex gap-2">
               {tabs}
               {upgradeAllIcon}
@@ -424,7 +434,7 @@ export default defineComponent({
         </div>
       ) : (
         <div class="flex gap-2 p-2">
-          {hasProviders.value && tabs}
+          {showTabs.value && tabs}
           {modeSelect}
           <div class="flex flex-1">{searchInput}</div>
           {upgradeAllIcon}

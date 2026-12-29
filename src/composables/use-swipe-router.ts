@@ -1,10 +1,10 @@
-import { proxyProviederList } from '@/assembly/proxies'
 import { ruleProviderList } from '@/assembly/rules'
 import { useSettingsSection } from '@/composables/use-settings-section'
-import { CONNECTION_TAB_TYPE, PROXY_TAB_TYPE, ROUTE_NAME, RULE_TAB_TYPE } from '@/constant'
+import { CONNECTION_TAB_TYPE, ROUTE_NAME, RULE_TAB_TYPE } from '@/constant'
 import { renderRoutes } from '@/helper'
 import { openDialogCount } from '@/helper/dialog'
 import { setPendingSwipeDirection } from '@/helper/page-transition'
+import { proxyTabs } from '@/helper/proxies'
 import { isMiddleScreen } from '@/helper/utils'
 import { connectionTabShow } from '@/store/connections'
 import { proxiesTabShow } from '@/store/proxies'
@@ -98,8 +98,8 @@ export const useSwipeRouter = () => {
     return flatten(
       renderRoutes.value.map((r): SwipeEntry[] => {
         if (swipeInTabs.value) {
-          if (r === ROUTE_NAME.proxies && proxyProviederList.value.length > 0) {
-            return Object.values(PROXY_TAB_TYPE).map((tab) => ({
+          if (r === ROUTE_NAME.proxies && proxyTabs.value.length > 1) {
+            return proxyTabs.value.map((tab) => ({
               routeName: r,
               isActive: () => route.name === r && proxiesTabShow.value === tab,
               activate: () => {

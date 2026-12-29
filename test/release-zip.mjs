@@ -61,6 +61,7 @@ try {
     'compat-health-regressions.mjs',
     'latency-routes.mjs',
     'server-catalog.mjs',
+    'server-catalog-ui.mjs',
     'compat-smart-refresh.mjs',
     'smart-analytics-ui.mjs',
   ]) {

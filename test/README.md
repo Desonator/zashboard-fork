@@ -8,6 +8,7 @@ Zashboard — веб-панель для управления прокси и п
 
 | Что изменилось | С чего начать |
 | --- | --- |
+| Каталог серверов | `node test/server-catalog.mjs` проверяет одноимённые ноды, группы и трафик. `node test/server-catalog-ui.mjs` проверяет 360 и 1440 px, выбор URL, ручной тест и смену профиля. |
 | Подключение и доступность API | `pnpm test:setup` и `pnpm test:recovery` |
 | Карточка соединения | `pnpm test:connection-route` |
 | Виртуализация и прокрутка | `pnpm test:verify` и `pnpm test:bench` |

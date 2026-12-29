@@ -145,6 +145,7 @@ export enum RULE_TAB_TYPE {
 export enum PROXY_TAB_TYPE {
   PROXIES = 'proxies',
   PROVIDER = 'proxyProvider',
+  SERVERS = 'serverCatalog',
 }
 
 export enum SORT_TYPE {

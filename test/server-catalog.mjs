@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
-import { isServerNode, serverCatalog, serverUsage } from '../src/helper/server-catalog.ts'
+import {
+  isServerNode,
+  serverCatalog,
+  serverOwners,
+  serverUsage,
+} from '../src/helper/server-catalog.ts'
 
 const node = (name, type = 'Vless') => ({ name, type })
 const tallinn = node('Tallinn')
@@ -31,7 +36,7 @@ assert.deepEqual(rows[1].groups, ['Auto', 'Stream'])
 assert.deepEqual(rows[1].pinned, ['Auto'])
 assert.deepEqual(rows[3].groups, ['Auto'])
 const flow = { id: '1', chains: ['Tallinn', 'Auto'], download: 5, upload: 4 }
-const usage = serverUsage(rows, [
+const usage = serverUsage(serverOwners(rows), [
   flow,
   flow,
   { ...flow, id: '2', chains: ['Solo'] },
@@ -46,8 +51,11 @@ const explicit = serverCatalog(
 )
 assert.deepEqual(explicit[0].groups, ['Auto'])
 assert.deepEqual(explicit[2].groups, [])
-assert.deepEqual(serverUsage(explicit, [flow]).get(explicit[0].key), { active: 1, bytes: 9 })
-assert.equal(serverUsage(explicit, [flow], () => 'B').size, 0)
+assert.deepEqual(serverUsage(serverOwners(explicit), [flow]).get(explicit[0].key), {
+  active: 1,
+  bytes: 9,
+})
+assert.equal(serverUsage(serverOwners(explicit), [flow], () => 'B').size, 0)
 for (const type of [
   'RejectDrop',
   'Block',

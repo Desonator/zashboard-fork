@@ -42,7 +42,13 @@
           <SmartAnalytics v-if="analyticsOpen" />
         </DialogWrapper>
       </div>
+      <ServerCatalog
+        v-if="proxiesTabShow === PROXY_TAB_TYPE.SERVERS"
+        :key="activeBackend?.uuid"
+        @reset="proxiesRef?.scrollTo(0, 0)"
+      />
       <div
+        v-else
         ref="columnsRef"
         class="flex gap-3 p-3 md:pr-2"
       >
@@ -84,7 +90,7 @@ import SmartStatusBar from '@/components/proxies/SmartStatusBar.vue'
 import DialogWrapper from '@/components/common/DialogWrapper.vue'
 import { ChartBarIcon } from '@heroicons/vue/24/outline'
 import { usePaddingForViews } from '@/composables/use-padding-for-views'
-import { disableProxiesPageScroll, renderProxiesPageItems } from '@/helper/proxies'
+import { disableProxiesPageScroll, renderProxiesPageItems, proxyTabs } from '@/helper/proxies'
 import { PROXY_TAB_TYPE } from '@/constant'
 import { isMiddleScreen } from '@/helper/utils'
 import {
@@ -173,6 +179,7 @@ const scrollStatus = useSessionStorage<Record<PROXY_TAB_TYPE, SavedScrollPositio
   {
     [PROXY_TAB_TYPE.PROVIDER]: 0,
     [PROXY_TAB_TYPE.PROXIES]: 0,
+    [PROXY_TAB_TYPE.SERVERS]: 0,
   },
 )
 const columnRefs = ref<VirtualColumnRef[]>([])
@@ -309,6 +316,9 @@ const restoreScrollPosition = (tab = proxiesTabShow.value) => {
   restoreFrame = requestAnimationFrame(restoreWhenReady)
 }
 
+watch(proxyTabs, (tabs) => {
+  if (!tabs.includes(proxiesTabShow.value)) proxiesTabShow.value = PROXY_TAB_TYPE.PROXIES
+})
 watch(proxiesTabShow, (tab, previousTab) => {
   if (tab === PROXY_TAB_TYPE.PROVIDER) void refreshProxyData(true)
   cancelAnimationFrame(saveFrame)
@@ -374,6 +384,7 @@ const foldersUiVisible = computed(
   () => isProxyFolderModeActive.value && proxiesTabShow.value === PROXY_TAB_TYPE.PROXIES,
 )
 
+const ServerCatalog = defineAsyncComponent(() => import('@/components/proxies/ServerCatalog.vue'))
 const SmartAnalytics = defineAsyncComponent(() => import('@/components/proxies/SmartAnalytics.vue'))
 const analyticsOpen = ref(false)
 const showSmart = computed(

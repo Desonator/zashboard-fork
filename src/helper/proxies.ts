@@ -10,6 +10,7 @@ import { isHiddenGroup } from '@/helper'
 import { proxiesTabShow } from '@/store/proxies'
 import { groupsInActiveFolder, isProxyFolderModeActive } from '@/store/proxy-folders'
 import { displayGlobalByMode, manageHiddenGroup } from '@/store/settings'
+import { activeBackend } from '@/store/setup'
 import isEmpty from 'lodash/isEmpty.js'
 import { computed, ref } from 'vue'
 import {
@@ -19,6 +20,13 @@ import {
   proxyProviderContainsMatchingNode,
   proxySearchKeyword,
 } from './proxy-search'
+
+export const proxyTabs = computed(() => {
+  const tabs = [PROXY_TAB_TYPE.PROXIES]
+  if (proxyProviederList.value.length) tabs.push(PROXY_TAB_TYPE.PROVIDER)
+  if (activeBackend.value?.type === 'clash') tabs.push(PROXY_TAB_TYPE.SERVERS)
+  return tabs
+})
 
 const filterProxyGroups = (groups: string[], respectHiddenGroups = true) => {
   if (!proxySearchKeyword.value) {
