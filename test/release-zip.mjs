@@ -58,6 +58,7 @@ try {
     'closed-retention.mjs',
     'compat-diagnostics-ui.mjs',
     'compat-health-regressions.mjs',
+    'latency-routes.mjs',
     'compat-smart-refresh.mjs',
     'smart-analytics-ui.mjs',
   ]) {

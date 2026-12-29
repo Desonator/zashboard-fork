@@ -137,7 +137,7 @@ const zhTW: LANG_MESSAGE = {
   speedtestUrl: '測速地址',
   healthCountTip: '核心判定可用 / 總數，未知節點不計入可用。',
   testAllProxyNodes: '測試所有代理節點',
-  forceProbeHint: '長按或按 Shift + Enter 略過快取',
+  forceProbeHint: '長按或按 Shift + Enter 略過快取，測試節點、路由和 DIRECT',
   healthReuseTip: '新測試 {tested} · 快取 {cached} · 正在測試 {joined}',
   healthNoSample: '該測試 URL 暫無測量',
   healthLastPassed: '最近一次測試通過',

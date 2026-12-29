@@ -141,7 +141,7 @@ const en = {
   healthCountTip:
     'Available according to the core / total. Unknown nodes are not counted as available.',
   testAllProxyNodes: 'Test all proxy nodes',
-  forceProbeHint: 'Hold or use Shift + Enter to bypass the cache',
+  forceProbeHint: 'Hold or press Shift + Enter to test nodes, routes and DIRECT without cache',
   healthReuseTip: '{tested} new · {cached} cached · {joined} already running',
   healthNoSample: 'No measurement for this test URL',
   healthLastPassed: 'Last probe passed',

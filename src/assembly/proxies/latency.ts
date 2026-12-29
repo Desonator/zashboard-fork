@@ -396,13 +396,29 @@ export const proxyGroupLatencyTest = async (
   return testGroupThroughCore(proxyGroupName, owns)
 }
 
+// A group probe measures its current route and can select a different exit.
+// Keep it available explicitly without testing it again on every mass click.
+const routeTypes = new Set<string>([
+  PROXY_TYPE.Direct,
+  PROXY_TYPE.Pass,
+  PROXY_TYPE.PassRule,
+  PROXY_TYPE.Compatible,
+  PROXY_TYPE.Rematch,
+  PROXY_TYPE.Dns,
+  PROXY_TYPE.Relay,
+])
+const isServer = (name: string) => {
+  const proxy = proxyMap.value[name]
+  return !!proxy && !proxy.all && !routeTypes.has(proxy.type?.toLowerCase())
+}
+
 export const allProxiesLatencyTest = async (force = false) => {
   if (!can('latencyTest')) return
   const owns = captureBackendOperation()
   if (can('nodeLatencyTest')) {
     const probes = proxyGroupList.value.flatMap((groupName) =>
       (proxyMap.value[groupName]?.all ?? [])
-        .filter(isLatencyTestable)
+        .filter((name) => isLatencyTestable(name) && (force || isServer(name)))
         .map((name) => createProbe(name, groupName)),
     )
     return testIndividualBatch('ALL', probes, owns, force)

@@ -137,7 +137,7 @@ const zh: LANG_MESSAGE = {
   speedtestUrl: '测速地址',
   healthCountTip: '内核判定可用 / 总数，未知节点不计入可用。',
   testAllProxyNodes: '测试所有代理节点',
-  forceProbeHint: '长按或按 Shift + Enter 跳过缓存',
+  forceProbeHint: '长按或按 Shift + Enter 跳过缓存，测试节点、路由和 DIRECT',
   healthReuseTip: '新测试 {tested} · 缓存 {cached} · 正在测试 {joined}',
   healthNoSample: '该测试 URL 暂无测量',
   healthLastPassed: '最近一次测试通过',
