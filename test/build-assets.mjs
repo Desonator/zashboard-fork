@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, extname, join, normalize } from 'node:path'
+import { deflateRawSync } from 'node:zlib'
+
+const [, , variant, root = 'dist'] = process.argv
+assert.ok(['all', 'none'].includes(variant), 'Usage: node test/build-assets.mjs all|none [dist]')
+const files = readdirSync(root, { recursive: true }).filter((p) => statSync(join(root, p)).isFile())
+const sw = readFileSync(join(root, 'sw.js'), 'utf8')
+const sizes = {}
+const families = new Set()
+let total = 0
+let compressed = 0
+for (const file of files) {
+  const data = readFileSync(join(root, file))
+  const ext = extname(file)
+  sizes[ext] = (sizes[ext] ?? 0) + data.length
+  total += data.length
+  compressed += deflateRawSync(data).length
+  if (ext !== '.css') continue
+  const css = data.toString()
+  for (const [, face] of css.matchAll(/@font-face\s*\{([^}]+)\}/g)) {
+    const family = face.match(/font-family:\s*["']?([^"';}]+)/)?.[1]?.trim()
+    if (family) families.add(family)
+  }
+  for (const [, , url] of css.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g)) {
+    if (/^(data:|https?:|#)/i.test(url)) continue
+    const path = normalize(join(dirname(file), url.split(/[?#]/)[0]))
+    assert.ok(files.includes(path), `${file}: missing local asset ${url}`)
+  }
+}
+console.log({ variant, files: files.length, bytes: total, deflateBytes: compressed, sizes })
+for (const family of ['NotoEmoji', 'Twemoji']) assert.ok(families.has(family), family)
+for (const family of ['Fira Sans', 'MiSans-VF', 'PingFangSC-Regular', 'SarasaUiSC-Regular']) {
+  assert.equal(families.has(family), variant === 'all', family)
+}
+for (const prefix of ['earth-day-', 'earth-night-', 'earth-surface-', 'THIRD_PARTY_NOTICES.md']) {
+  const path = files.find((p) => p.split(/[\\/]/).at(-1).startsWith(prefix))
+  assert.ok(path, `Missing ${prefix}`)
+  assert.ok(sw.includes(path.replaceAll('\\', '/')), `Not precached: ${path}`)
+}

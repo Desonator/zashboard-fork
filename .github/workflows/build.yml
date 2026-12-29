@@ -46,11 +46,14 @@ jobs:
         run: pnpm run build
 
       - name: Package build
-        run: zip -qr dist.zip dist
+        run: |
+          node test/build-assets.mjs all
+          zip -qr dist.zip dist
 
       - name: Build dashboard without bundled fonts
         run: |
           FONT=none pnpm run build
+          node test/build-assets.mjs none
           zip -qr dist-no-fonts.zip dist
 
       - name: Verify the packaged dashboard under /ui/

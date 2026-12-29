@@ -36,6 +36,8 @@ try {
   for (const name of [
     'setup.mjs',
     'recovery.mjs',
+    'verify.mjs',
+    'rules-ui.mjs',
     'connection-route-model.mjs',
     'connection-route.mjs',
     'devices-ui.mjs',
