@@ -110,6 +110,19 @@ try {
           `document.body.innerText.includes('beta-row') && document.body.innerText.includes('alpha-row')===${!query}`,
         )
       }
+      await click('button.join-item[role=combobox]')
+      const options = "[...document.querySelectorAll('[role=option]')]"
+      await until(`${options}.some(el=>el.innerText.trim()==='alpha-row')`)
+      assert.deepEqual(await page.evaluate(`${options}.map(el=>el.innerText.trim())`), [
+        'All',
+        'info',
+        'alpha-row',
+        'beta-row',
+      ])
+      await page.evaluate(`${options}.find(el=>el.innerText.trim()==='alpha-row').click()`)
+      await until(
+        "document.body.innerText.includes('alpha-row') && !document.body.innerText.includes('beta-row')",
+      )
       await page.evaluate("location.hash='/settings?section=generalSettings'")
       await select('language', 'Русский')
       await select('defaultTheme', 'dark')

@@ -32,29 +32,24 @@ export default defineComponent({
     const logLevels = supportedLogLevels
 
     const logFilterOptions = computed(() => {
-      const types: string[] = []
-      const levels: string[] = []
+      const types = new Set<string>()
+      const levels = new Set<string>()
 
       for (const log of logs.value) {
         const index = log.payload.indexOf(' ')
         const type = index === -1 ? log.payload : log.payload.slice(0, index)
 
-        if (!types.includes(type)) {
-          types.push(type)
-        }
-
-        if (!levels.includes(log.type)) {
-          levels.push(log.type)
-        }
+        types.add(type)
+        levels.add(log.type)
       }
 
       return {
-        levels: levels.sort((a, b) => {
+        levels: [...levels].sort((a, b) => {
           const aIdx = logLevels.value.indexOf(a as LOG_LEVEL)
           const bIdx = logLevels.value.indexOf(b as LOG_LEVEL)
           return aIdx - bIdx
         }),
-        types: types.sort(),
+        types: [...types].sort(),
       }
     })
 
