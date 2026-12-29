@@ -47,6 +47,7 @@ import { providerSupport } from '@/helper/clash-runtime'
 import { backendLinkEpoch } from '@/store/backend-link'
 import { activeBackend } from '@/store/setup'
 import type { Backend, ClashConnectionRawMessage, Connection, Log, NodeRank } from '@/types'
+import axios from 'axios'
 import pLimit from 'p-limit'
 import { shallowRef, watch } from 'vue'
 import type {
@@ -166,6 +167,19 @@ const readOptionalClashApi = async <T>(read: Promise<T>) => {
   }
 }
 
+// undefined means missing API, null means a transient outage. Authentication
+// and cancelled requests must still reach the session error handling.
+const readProviderSnapshot = async <T>(read: Promise<T>) => {
+  try {
+    return await readOptionalClashApi(read)
+  } catch (error) {
+    if (!axios.isAxiosError(error) || axios.isCancel(error)) throw error
+    const status = error.response?.status
+    if (status && status < 500 && status !== 408 && status !== 429) throw error
+    return null
+  }
+}
+
 // Retry the optional bulk endpoint periodically, including after a core change
 // or reconnect on the same saved profile. Never infer supported APIs from version.
 const missingBulkUntil = new WeakMap<Backend, { epoch: number; until: number }>()
@@ -249,10 +263,10 @@ export const clashDriver: Driver = {
     fetch: async (refreshProviders = true) => {
       const [proxyRes, providerRes] = await Promise.all([
         fetchProxiesAPI(),
-        refreshProviders ? readOptionalClashApi(fetchProxyProviderAPI()) : undefined,
+        refreshProviders ? readProviderSnapshot(fetchProxyProviderAPI()) : undefined,
       ])
 
-      const supported = providerSupport(providerRes)
+      const supported = providerRes === null ? undefined : providerSupport(providerRes)
       return {
         proxies: proxyRes.data.proxies,
         ...(refreshProviders ? { providerSupport: supported } : {}),
@@ -285,10 +299,10 @@ export const clashDriver: Driver = {
     fetch: async () => {
       const [ruleRes, providerRes] = await Promise.all([
         fetchRulesAPI(),
-        readOptionalClashApi(fetchRuleProvidersAPI()),
+        readProviderSnapshot(fetchRuleProvidersAPI()),
       ])
 
-      const supported = providerSupport(providerRes)
+      const supported = providerRes === null ? undefined : providerSupport(providerRes)
       return {
         rules: ruleRes.data.rules.map((rule) => {
           const proxy = rule.proxy

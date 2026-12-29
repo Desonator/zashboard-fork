@@ -6,7 +6,7 @@ import { activeBackend } from '@/store/setup'
 import type { Backend } from '@/types'
 import { watch } from 'vue'
 import { can } from './backend'
-import { resetClashRuntime } from './clash-runtime'
+import { proxyProviderSupport, resetClashRuntime, ruleProviderSupport } from './clash-runtime'
 import { configs, defaultConfig, fetchConfigs } from './config'
 import { initConnections, stopConnections } from './connections'
 import { fetchDaeRuntime } from './dae'
@@ -86,6 +86,7 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
   let ready = false
   let stale = previouslyReady
   let retryMs = 1000
+  let nextProviderRetry = 0
 
   const clearTimer = () => {
     clearTimeout(timer)
@@ -172,6 +173,13 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
         startStreams(disconnected)
         ready = true
         stale = true
+        nextProviderRetry = 0
+      } else if (Date.now() >= nextProviderRetry) {
+        // Use the existing heartbeat. Unsupported endpoints are explicitly false.
+        nextProviderRetry = Date.now() + 30_000
+        if (proxyProviderSupport.value === undefined)
+          void fetchProxies(false, true, true).catch(() => {})
+        if (ruleProviderSupport.value === undefined) void fetchRules().catch(() => {})
       }
       backendProbe.value = {
         uuid: backend.uuid,

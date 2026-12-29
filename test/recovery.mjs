@@ -15,6 +15,7 @@ const createBackend = async () => {
   const state = {
     offline: false,
     snapshotUnavailable: false,
+    providersUnavailable: false,
     password: '',
     streams: 0,
     version: 'v1.19.0',
@@ -29,7 +30,9 @@ const createBackend = async () => {
       const authorized = !state.password || req.headers.authorization === 'Bearer ' + state.password
       const status = !authorized
         ? 401
-        : state.offline || (state.snapshotUnavailable && pathname === '/rules')
+        : state.offline ||
+            (state.snapshotUnavailable && pathname === '/rules') ||
+            (state.providersUnavailable && pathname.startsWith('/providers/'))
           ? 503
           : 0
       if (!status && pathname === '/version') {
@@ -102,9 +105,22 @@ try {
       const originalName = 'Group-000'
       await setSavedProfiles(page, [profile(uuid, live, managed), profile('Other', other)], uuid)
       const previousStreams = live.state.streams
+      live.state.providersUnavailable = !managed
       await page.goto(assets.url + '#/proxies')
       await until(() => live.state.streams > previousStreams, 'initial socket did not open')
       await until(() => visibleGroup(page, originalName), 'initial snapshot did not render')
+      if (!managed) {
+        await until(() => live.mock.streamPaths().length === 4, 'provider outage blocked streams')
+        const calls = live.requests.get('/providers/rules')
+        assert.ok(calls)
+        live.state.providersUnavailable = false
+        await page.evaluate("window.dispatchEvent(new Event('online'))")
+        await until(
+          () => live.requests.get('/providers/rules') > calls,
+          'optional snapshot was not retried',
+        )
+        assert.equal(live.state.streams, previousStreams + 1, 'retry restarted streams')
+      }
       await page.evaluate('window.recoveryTestMarker = 1')
 
       // Even if /version is already back, /rules must be refreshed before the stale flag disappears.
