@@ -142,6 +142,8 @@ const ru: LANG_MESSAGE = {
   healthCountTip:
     'Доступные по данным ядра / всего. Узлы без подтверждённой доступности не учитываются как доступные.',
   testAllProxyNodes: 'Проверить все узлы',
+  forceProbeHint: 'Удерживайте кнопку или нажмите Shift + Enter для проверки без кеша',
+  healthReuseTip: 'Новых проверок {tested} · Из кеша {cached} · Уже выполнялись {joined}',
   healthNoSample: 'Нет замера для этого тестового URL',
   healthLastPassed: 'Последняя проверка успешна',
   healthLastFailed: 'Последняя проверка не пройдена',

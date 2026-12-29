@@ -97,13 +97,22 @@ export default defineComponent({
       updateConfigs({ mode })
     }
 
-    const handlerClickLatencyTestAll = async () => {
+    // Resolve a hold on release. Only the click starts work, so a long
+    // press never fires both the forced and ordinary action.
+    let pressedAt: number | undefined
+    let held = false
+    const cancelPress = () => {
+      pressedAt = undefined
+      held = false
+    }
+    const handlerClickLatencyTestAll = async (event: MouseEvent) => {
+      const force = event.shiftKey || (event.detail > 0 && held)
+      cancelPress()
       if (isAllLatencyTesting.value) return
       isAllLatencyTesting.value = true
       try {
-        await allProxiesLatencyTest()
-        isAllLatencyTesting.value = false
-      } catch {
+        await allProxiesLatencyTest(force)
+      } finally {
         isAllLatencyTesting.value = false
       }
     }
@@ -195,7 +204,24 @@ export default defineComponent({
           class="btn btn-circle btn-sm"
           data-testid="test-all-proxies"
           aria-label={t('testAllProxyNodes')}
-          title={t('testAllProxyNodes')}
+          title={t('testAllProxyNodes') + ' · ' + t('forceProbeHint')}
+          aria-description={t('forceProbeHint')}
+          onPointerdown={(event: PointerEvent) => {
+            cancelPress()
+            if (event.isPrimary && event.button === 0) pressedAt = event.timeStamp
+          }}
+          onPointerup={(event: PointerEvent) => {
+            held = pressedAt !== undefined && event.timeStamp - pressedAt >= 600
+            pressedAt = undefined
+          }}
+          onPointercancel={cancelPress}
+          onPointerleave={() => {
+            // Touch releases implicit capture before dispatching the click.
+            if (pressedAt !== undefined) cancelPress()
+          }}
+          onContextmenu={(event: MouseEvent) => {
+            if (pressedAt !== undefined) event.preventDefault()
+          }}
           onClick={handlerClickLatencyTestAll}
         >
           {isAllLatencyTesting.value ? (

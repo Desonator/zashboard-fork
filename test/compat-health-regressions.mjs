@@ -13,7 +13,7 @@ const chrome = await launchChrome({ port })
 const browser = await connectBrowser(port)
 const mock = await createMockServer({
   groups: 3,
-  nodes: 2,
+  nodes: 10,
   providers: 1,
   connections: 0,
   beforeRequest(req, res, pathname) {
@@ -185,6 +185,29 @@ try {
     'manual retest must force a new sample',
   )
   assert.equal(probeRequests(simultaneous).length, 2)
+  const allButton = '[data-testid=test-all-proxies]'
+  const cachedStart = requests.length
+  await click(allButton)
+  await until(
+    () => page.evaluate("document.body.innerText.includes('0 new · 4 cached · 0 already running')"),
+    'cache summary missing',
+  )
+  assert.equal(probeRequests(cachedStart).length, 0)
+  await control(62)
+  await page.evaluate(
+    `document.querySelector('${allButton}').dispatchEvent(new PointerEvent('pointerdown',{isPrimary:true}))`,
+  )
+  await sleep(700)
+  await page.evaluate(`(() => {
+    const button=document.querySelector('${allButton}')
+    button.dispatchEvent(new PointerEvent('pointerup',{isPrimary:true}))
+    button.dispatchEvent(new MouseEvent('click',{detail:1}))
+  })()`)
+  await until(
+    async () => (await groupInfo('Group-000')).cards[0].value === '62',
+    'forced retest missing',
+  )
+  assert.equal(probeRequests(cachedStart).length, 4, 'hold must run one probe per unique contract')
 
   await click('[role=tab][data-value=proxyProvider]')
   await until(
@@ -209,6 +232,110 @@ try {
   assert.equal(params.get('expected'), '201/204')
   console.log('Provider card preserves provider URL and expected-status range.')
   await sleep(300)
+
+  // Synthetic AX6S topology. Six cached nodes, two already running and two new.
+  const groups = Array.from({ length: 11 }, (_, i) => 'Group-' + String(i).padStart(3, '0'))
+  const nodes = mock.nodeNames
+  mock.proxies.GLOBAL.all = groups
+  for (const [i, name] of groups.entries()) {
+    const all =
+      i === 0
+        ? nodes.slice(0, 6)
+        : i === 1
+          ? nodes.slice(6, 8)
+          : Array.from({ length: i < 6 ? 9 : 8 }, (_, j) => nodes[(i + j) % 10])
+    mock.proxies[name] = {
+      ...mock.proxies['Group-000'],
+      name,
+      all,
+      now: all[0],
+      type: i < 3 ? 'Smart' : 'Selector',
+    }
+  }
+  assert.equal(groups.flatMap((n) => mock.proxies[n].all).length, 84)
+  await page.goto(assets.url + '?overlap=1#/proxies')
+  const header = (i) => groupSelector(groups[i]) + ' .collapse-motion-header .latency-tag'
+  await until(
+    () => page.evaluate(`!!document.querySelector('${header(1)}')`),
+    'overlap fixture missing',
+  )
+  const overlapStart = requests.length
+  await click(header(0))
+  await until(
+    () => page.evaluate("document.body.innerText.includes('6 passed, 0 failed, 0 unverified')"),
+    'first group not tested',
+  )
+  await control(71, 800)
+  await click(header(1))
+  await until(() => probeRequests(overlapStart).length === 8, 'second group did not start')
+  await click(allButton)
+  await until(
+    () => page.evaluate("document.body.innerText.includes('2 new · 6 cached · 2 already running')"),
+    'mixed batch summary missing',
+  )
+  const sent = probeRequests(overlapStart)
+  assert.equal(sent.length, 10)
+  assert.equal(new Set(sent.map((r) => r.pathname)).size, 10)
+  await click(header(2))
+  await until(
+    () => page.evaluate("document.body.innerText.includes('0 new · 9 cached')"),
+    'group failed to reuse mass test',
+  )
+  assert.equal(probeRequests(overlapStart).length, 10)
+  console.log('11 groups, 84 memberships, 10 probes. Six cached, two shared and two new.')
+  await control(79)
+  await page.call('Emulation.setDeviceMetricsOverride', {
+    width: 360,
+    height: 800,
+    mobile: true,
+    deviceScaleFactor: 1,
+  })
+  await page.call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+  await until(
+    () => page.evaluate("!document.querySelector('.app-toast')"),
+    'waiting for notification to clear',
+  )
+  const point = await page.evaluate(`(() => {
+    const r=document.querySelector('${allButton}').getBoundingClientRect()
+    return {x:r.x+r.width/2,y:r.y+r.height/2}
+  })()`)
+  const mobileStart = requests.length
+  assert.ok(
+    await page.evaluate(
+      `!!document.elementFromPoint(${point.x},${point.y})?.closest('${allButton}')`,
+    ),
+    'mobile button obscured at ' + JSON.stringify(point),
+  )
+  await page.call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  await sleep(750)
+  await page.call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await until(() => probeRequests(mobileStart).length >= 10, '360px touch hold failed')
+  await until(
+    () => page.evaluate("!document.querySelector('[data-testid=test-all-proxies] .loading')"),
+    'touch batch pending',
+  )
+  assert.equal(probeRequests(mobileStart).length, 10)
+  await click(allButton)
+  await until(
+    () => page.evaluate("document.body.innerText.includes('0 new · 10 cached')"),
+    'mobile mass cache missing',
+  )
+  // A forced batch fetches the new provider revision with its result.
+  mock.providers['provider-0'].updatedAt = new Date().toISOString()
+  await page.evaluate(
+    `document.querySelector('${allButton}').dispatchEvent(new MouseEvent('click',{shiftKey:true}))`,
+  )
+  await until(() => probeRequests(mobileStart).length === 20, 'shift-click did not force probes')
+  await until(
+    () => page.evaluate("!document.querySelector('[data-testid=test-all-proxies] .loading')"),
+    'forced batch pending',
+  )
+  await click(allButton)
+  await until(
+    () => probeRequests(mobileStart).length === 30,
+    'provider revision must invalidate the previous measurements',
+  )
+  console.log('360px touch hold, forced click and provider revision passed')
 } finally {
   await page.close()
   browser.close()

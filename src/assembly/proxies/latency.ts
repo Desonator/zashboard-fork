@@ -3,8 +3,10 @@ import { driver } from '@/assembly/driver'
 import { IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE, SPEEDTEST_MODE } from '@/constant'
 import { captureBackendOperation } from '@/helper/backend-operation'
 import { dismissNotification, showNotification } from '@/helper/notification'
+import { createProbeCache } from '@/helper/probe-cache'
 import { classifyNewProbe, normalizeExpectedStatus, type ProxyHealth } from '@/helper/proxy-health'
 import { notifyRequestError } from '@/helper/request-error'
+import { i18n } from '@/i18n'
 import { independentLatencyTest, IPv6test, speedtestMode, speedtestTimeout } from '@/store/settings'
 import pLimit from 'p-limit'
 import { shallowReactive } from 'vue'
@@ -31,7 +33,7 @@ type ProbeSpec = {
   scoped: boolean
   revision?: string
 }
-type ProbeResult = { delay?: number; error?: true }
+type ProbeResult = { delay?: number; error?: true; measured?: number }
 type Verdict = ProxyHealth['state']
 
 const scopedHealth = () => independentLatencyTest && can('independentLatency')
@@ -43,11 +45,12 @@ const probeKey = (probe: ProbeSpec) =>
     probe.expected,
     probe.timeout,
     probe.revision,
+    probe.scoped,
   ])
 const healthKey = (probe: ProbeSpec) => JSON.stringify([probe.provider, probe.name, probe.url])
 const revisionOf = (name: string, provider: string) => {
   const p = provider && proxyProviederList.value.find((item) => item.name === provider)
-  return JSON.stringify([p && p.updatedAt, p && p.id, proxyMap.value[name]?.id])
+  return JSON.stringify([p && p.updatedAt, p && p.id, proxyMap.value[name]?.id, IPv6test.value])
 }
 const createProbe = (
   proxyName: string,
@@ -113,11 +116,13 @@ const refreshHealth = async (owns: () => boolean) => {
   }
 }
 
+const cache = createProbeCache()
 // Keep the reservation through history publication, including time in the limiter.
 const pending = shallowReactive(new Map<string, Promise<Verdict>>())
 let refreshQueue = Promise.resolve(false)
 export const resetLatencyTests = () => {
   pending.clear()
+  cache.clear()
   refreshQueue = Promise.resolve(false)
 }
 export const isLatencyPending = (name: string, group?: string, provider?: string) =>
@@ -127,6 +132,7 @@ const testIndividualBatch = async (
   name: string,
   input: ProbeSpec[],
   owns = captureBackendOperation(),
+  force = false,
 ) => {
   if (!owns()) return
   const probes = [...new Map(input.map((probe) => [probeKey(probe), probe])).values()]
@@ -142,14 +148,29 @@ const testIndividualBatch = async (
   // contracts cannot both be represented; do not poison that shared history
   // with conflicting manual checks in a batch.
   const ambiguous = (probe: ProbeSpec) => (expectations.get(healthKey(probe))?.size ?? 0) > 1
-  const fresh = probes.filter((p) => !ambiguous(p) && !pending.has(probeKey(p)))
+  const fresh: ProbeSpec[] = []
+  let cached = 0
+  let joined = 0
+  // Register synchronously so even another click in this tick joins this batch.
   const run = Promise.resolve().then(() => runBatch(fresh, owns, notifyKey, name))
   const verdicts = await Promise.all(
     probes.map((probe) => {
       if (ambiguous(probe)) return 'unknown' as const
       const key = probeKey(probe)
       const existing = pending.get(key)
-      if (existing) return existing
+      if (existing) {
+        joined++
+        return existing
+      }
+      if (!force && probe.scoped && !proxyMap.value[probe.name]?.all) {
+        const known = cache.read(key, healthSnapshot(probe))
+        if (known) {
+          cached++
+          return known
+        }
+      }
+      cache.forget(key)
+      fresh.push(probe)
       const task = run
         .then((map) => map.get(key) ?? ('unknown' as const))
         .finally(() => {
@@ -160,7 +181,11 @@ const testIndividualBatch = async (
     }),
   )
   if (!owns()) return dismissNotification(notifyKey)
-  showSummary(notifyKey, name, verdicts)
+  const detail =
+    cached || joined
+      ? '\n' + i18n.global.t('healthReuseTip', { tested: fresh.length, cached, joined })
+      : ''
+  showSummary(notifyKey, name + detail, verdicts)
 }
 
 const runBatch = async (
@@ -172,7 +197,7 @@ const runBatch = async (
   const verdicts = new Map<string, Verdict>()
   if (!probes.length || !owns()) return verdicts
   const current = (p: ProbeSpec) => owns() && p.revision === revisionOf(p.name, p.provider)
-  const before = new Map(probes.map((probe) => [probeKey(probe), healthSnapshot(probe)]))
+  const before = new Map<string, ProxyHealth>()
   const results = new Map<string, ProbeResult>()
   const ipv6Tasks = new Map<string, Promise<void>>()
   const ipv6NodeKey = (probe: ProbeSpec) => JSON.stringify([probe.provider, probe.name])
@@ -217,16 +242,17 @@ const runBatch = async (
           if (!current(probe)) return
           await checkIPv6(probe)
           if (!current(probe)) return
+          before.set(probeKey(probe), healthSnapshot(probe))
           const delay = await testNodeLatency(probe)
-          if (owns()) {
-            results.set(probeKey(probe), { delay })
+          if (current(probe)) {
+            results.set(probeKey(probe), { delay, measured: Date.now() })
             if (IPv6test.value && probe.url === IPV6_TEST_URL) {
               IPv6Map.value[getNowProxyNodeName(probe.name)] = delay > NOT_CONNECTED
             }
           }
         } catch {
-          if (owns()) {
-            results.set(probeKey(probe), { error: true })
+          if (current(probe) && before.has(probeKey(probe))) {
+            results.set(probeKey(probe), { error: true, measured: Date.now() })
             if (IPv6test.value && probe.url === IPV6_TEST_URL)
               IPv6Map.value[getNowProxyNodeName(probe.name)] = false
           }
@@ -250,8 +276,20 @@ const runBatch = async (
   for (const probe of probes) {
     const key = probeKey(probe)
     const result = results.get(key)
-    if (current(probe) && result && (!probe.scoped || refreshed))
-      verdicts.set(key, verdictFor(probe, before.get(key)!, result))
+    if (current(probe) && result && (!probe.scoped || refreshed)) {
+      const verdict = verdictFor(probe, before.get(key)!, result)
+      verdicts.set(key, verdict)
+      const sample = healthSnapshot(probe)
+      // A background check may have replaced this probe before the snapshot.
+      if (
+        probe.scoped &&
+        !proxyMap.value[probe.name]?.all &&
+        result.measured &&
+        (verdict === 'failed' || (verdict === 'passed' && result.delay === sample.latency))
+      ) {
+        cache.remember(key, sample, result.measured)
+      }
+    }
   }
   return verdicts
 }
@@ -264,7 +302,12 @@ export const proxyLatencyTest = async (
 ) => {
   if (!can('latencyTest')) return
   const probe = createProbe(proxyName, groupName, providerName, timeout)
-  return testIndividualBatch(`${proxyName}\n@${probe.url}`, [probe])
+  return testIndividualBatch(
+    `${proxyName}\n@${probe.url}`,
+    [probe],
+    captureBackendOperation(),
+    true,
+  )
 }
 
 const testGroupThroughCore = async (groupName: string, owns: () => boolean) => {
@@ -353,7 +396,7 @@ export const proxyGroupLatencyTest = async (
   return testGroupThroughCore(proxyGroupName, owns)
 }
 
-export const allProxiesLatencyTest = async () => {
+export const allProxiesLatencyTest = async (force = false) => {
   if (!can('latencyTest')) return
   const owns = captureBackendOperation()
   if (can('nodeLatencyTest')) {
@@ -362,7 +405,7 @@ export const allProxiesLatencyTest = async () => {
         .filter(isLatencyTestable)
         .map((name) => createProbe(name, groupName)),
     )
-    return testIndividualBatch('ALL', probes, owns)
+    return testIndividualBatch('ALL', probes, owns, force)
   }
   // Legacy backends that only support testing groups still use a bounded
   // concurrency path (the DAE driver is one example).
