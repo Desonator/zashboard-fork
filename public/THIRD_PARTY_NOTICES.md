@@ -4,7 +4,8 @@
 
 The Earth day, night, bump, roughness, and cloud textures in
 `src/assets/images/earth/` are resized/combined derivatives of the Solar System
-Scope planet textures. `background.jpg` preserves the downloaded 2K stars image.
+Scope planet textures. The 2K stars image in `background.jpg` was repacked as
+a progressive JPEG with the original dimensions and DCT coefficients.
 
 - Source: https://www.solarsystemscope.com/textures/
 - 2K stars source: https://www.solarsystemscope.com/textures/download/2k_stars.jpg

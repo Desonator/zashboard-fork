@@ -40,6 +40,7 @@ try {
     'rules-ui.mjs',
     'dashboard-ui.mjs',
     'offline-ui.mjs',
+    'image-pixels.mjs',
     'connection-route-model.mjs',
     'connection-route.mjs',
     'devices-ui.mjs',
