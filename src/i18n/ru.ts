@@ -5,6 +5,14 @@ const ru: LANG_MESSAGE = {
   overview: 'Обзор',
   proxies: 'Прокси',
   rules: 'Правила',
+  devices: 'Устройства',
+  deviceFindIP: 'Поиск по IP или метке',
+  deviceFindDomain: 'Домен, IP, правило или узел',
+  devicesResume: 'Возобновить',
+  devicePrev: 'Назад',
+  deviceNext: 'Далее',
+  devicesHint:
+    'Одна карточка на исходный IP. Скорость по активным соединениям, объём и маршруты по активным и последним 500 закрытым соединениям всей панели. Трафик в обход ядра не виден.',
   connections: 'Подключения',
   logs: 'Журнал',
 

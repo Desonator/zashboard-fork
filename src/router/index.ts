@@ -33,6 +33,11 @@ const childrenRouter = [
     component: ConnectionsPage,
   },
   {
+    path: 'devices',
+    name: ROUTE_NAME.devices,
+    component: () => import('@/views/DevicesPage.vue'),
+  },
+  {
     path: 'logs',
     name: ROUTE_NAME.logs,
     component: LogsPage,

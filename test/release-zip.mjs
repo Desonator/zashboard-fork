@@ -32,6 +32,7 @@ try {
     'recovery.mjs',
     'connection-route-model.mjs',
     'connection-route.mjs',
+    'devices-ui.mjs',
     'compat-diagnostics-ui.mjs',
     'compat-health-regressions.mjs',
     'compat-smart-refresh.mjs',

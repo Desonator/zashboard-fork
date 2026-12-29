@@ -3,6 +3,14 @@ const en = {
   overview: 'Overview',
   proxies: 'Proxies',
   rules: 'Rules',
+  devices: 'Devices',
+  deviceFindIP: 'IP or label',
+  deviceFindDomain: 'Domain, IP, rule or node',
+  devicesResume: 'Resume',
+  devicePrev: 'Previous',
+  deviceNext: 'Next',
+  devicesHint:
+    'One card per source IP. Rates use active connections. Traffic and routes cover active connections and the last 500 closed across the dashboard. Traffic bypassing the core is invisible.',
   connections: 'Connections',
   logs: 'Logs',
 

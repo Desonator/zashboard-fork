@@ -5,6 +5,14 @@ const zh: LANG_MESSAGE = {
   overview: '概览',
   proxies: '代理',
   rules: '规则',
+  devices: '设备',
+  deviceFindIP: 'IP 或标签',
+  deviceFindDomain: '域名、IP、规则或节点',
+  devicesResume: '继续',
+  devicePrev: '上一页',
+  deviceNext: '下一页',
+  devicesHint:
+    '按源 IP 分组。速率根据活动连接计算，流量和路由包括活动连接和整个面板最近关闭的 500 个连接。不含绕过内核的流量。',
   connections: '连接',
   logs: '日志',
 

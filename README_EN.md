@@ -19,6 +19,12 @@ Zashboard is a web dashboard for managing proxies and monitoring a network core 
 - Save multiple backend connections and customize themes, fonts, and CSS; install the dashboard as a PWA.
 - Works with Mihomo and Clash API-compatible cores; the DAE API is also supported. Specific features depend on the connected core's API.
 
+### Devices
+
+Search **Devices** by source IP or local label. Open a card to chart transfer rates over the last minute of observation, filter connections by domain, IP, rule or node, and inspect a route.
+
+Each card represents one address. A device can have multiple addresses. The dashboard sees only traffic handled by the core. Rates use active connections. Traffic totals and route counts also include the latest 500 closed connections across the dashboard. Totals can decrease as older entries leave the buffer.
+
 <a id="route"></a>
 
 ### Checking a route

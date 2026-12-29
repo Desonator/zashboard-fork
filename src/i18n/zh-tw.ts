@@ -5,6 +5,14 @@ const zhTW: LANG_MESSAGE = {
   overview: '概覽',
   proxies: '代理',
   rules: '規則',
+  devices: '裝置',
+  deviceFindIP: 'IP 或標籤',
+  deviceFindDomain: '網域、IP、規則或節點',
+  devicesResume: '繼續',
+  devicePrev: '上一頁',
+  deviceNext: '下一頁',
+  devicesHint:
+    '依來源 IP 分組。速率依活動連線計算，流量和路由涵蓋活動連線與整個面板最近關閉的 500 個連線。不含繞過核心的流量。',
   connections: '連接',
   logs: '日誌',
 
