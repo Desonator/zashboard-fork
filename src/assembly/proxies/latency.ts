@@ -9,7 +9,7 @@ import { notifyRequestError } from '@/helper/request-error'
 import { i18n } from '@/i18n'
 import { independentLatencyTest, IPv6test, speedtestMode, speedtestTimeout } from '@/store/settings'
 import pLimit from 'p-limit'
-import { shallowReactive } from 'vue'
+import { shallowReactive, shallowRef } from 'vue'
 import { fetchProxies } from './actions'
 import {
   getNowProxyNodeName,
@@ -39,6 +39,23 @@ type ProbeSpec = {
 }
 type ProbeResult = { delay?: number; error?: true; measured?: number }
 type Verdict = ProxyHealth['state']
+export const massModes = {
+  all: 'massAll',
+  offline: 'massOffline',
+  stale: 'massStale',
+  full: 'massFull',
+} as const
+export type MassMode = keyof typeof massModes
+export const lastMassProbe = shallowRef<{
+  mode: MassMode
+  time: number
+  tested: number
+  cached: number
+  joined: number
+  success: number
+  failed: number
+  unknown: number
+}>()
 
 const scopedHealth = () => independentLatencyTest && can('independentLatency')
 const probeKey = (probe: ProbeSpec) =>
@@ -98,12 +115,13 @@ const showSummary = (key: string, name: string, results: Verdict[]) => {
   const failed = results.filter((result) => result === 'failed').length
   const unknown = results.length - success - failed
   showNotification({
-    content: 'healthTestResultTip',
+    content: results.length ? 'healthTestResultTip' : 'massEmpty',
     key,
     params: { name, success: String(success), failed: String(failed), unknown: String(unknown) },
-    type: failed || unknown ? 'alert-warning' : 'alert-success',
+    type: !results.length ? 'alert-info' : failed || unknown ? 'alert-warning' : 'alert-success',
     timeout: 3000,
   })
+  return { success, failed, unknown }
 }
 
 const verdictFor = (probe: ProbeSpec, before: ProxyHealth, result: ProbeResult) => {
@@ -136,6 +154,7 @@ const pendingIPv6 = new Map<string, Promise<void>>()
 const pending = shallowReactive(new Map<string, Promise<Verdict>>())
 let refreshQueue = Promise.resolve(false)
 export const resetLatencyTests = () => {
+  lastMassProbe.value = undefined
   pending.clear()
   pendingIPv6.clear()
   ipv6Cache.clear()
@@ -151,9 +170,21 @@ const testIndividualBatch = async (
   input: ProbeSpec[],
   owns = captureBackendOperation(),
   force = false,
+  mode?: MassMode,
 ) => {
   if (!owns()) return
-  const probes = [...new Map(input.map((probe) => [probeKey(probe), probe])).values()]
+  const unique = [...new Map(input.map((probe) => [probeKey(probe), probe])).values()]
+  const now = Date.now()
+  const probes =
+    mode === 'offline' || mode === 'stale'
+      ? unique.filter((probe) => {
+          const sample = healthSnapshot(probe)
+          if (mode === 'offline') return sample.alive === false
+          // This is a display-age filter. It does not certify a cache hit.
+          const age = now - Date.parse(sample.lastAttempt?.time ?? '')
+          return !(age >= 0 && age < 60_000)
+        })
+      : unique
   const notifyKey = TIP_KEY + name + ':' + ++latencyRunId
   const expectations = new Map<string, Set<string | undefined>>()
   for (const probe of probes) {
@@ -206,7 +237,16 @@ const testIndividualBatch = async (
     cached || joined
       ? '\n' + i18n.global.t('healthReuseTip', { tested: fresh.length, cached, joined })
       : ''
-  showSummary(notifyKey, name + detail, verdicts)
+  const summary = showSummary(notifyKey, name + detail, verdicts)
+  if (mode)
+    lastMassProbe.value = {
+      mode,
+      time: Date.now(),
+      tested: fresh.length,
+      cached,
+      joined,
+      ...summary,
+    }
 }
 
 const runBatch = async (
@@ -457,8 +497,10 @@ const isServer = (name: string) => {
   return !!proxy && !proxy.all && !routeTypes.has(proxy.type?.toLowerCase())
 }
 
-export const allProxiesLatencyTest = async (force = false) => {
+export const allProxiesLatencyTest = async (mode: MassMode = 'all') => {
   if (!can('latencyTest')) return
+  if ((mode === 'offline' || mode === 'stale') && !scopedHealth()) return
+  const force = mode === 'full'
   const owns = captureBackendOperation()
   if (can('nodeLatencyTest')) {
     const probes = proxyGroupList.value.flatMap((groupName) =>
@@ -466,7 +508,7 @@ export const allProxiesLatencyTest = async (force = false) => {
         .filter((name) => isLatencyTestable(name) && (force || isServer(name)))
         .map((name) => createProbe(name, groupName)),
     )
-    return testIndividualBatch('ALL', probes, owns, force)
+    return testIndividualBatch(i18n.global.t(massModes[mode]), probes, owns, force, mode)
   }
   // Legacy backends that only support testing groups still use a bounded
   // concurrency path (the DAE driver is one example).

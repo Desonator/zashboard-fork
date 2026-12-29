@@ -60,6 +60,7 @@ try {
     'compat-diagnostics-ui.mjs',
     'compat-health-regressions.mjs',
     'latency-routes.mjs',
+    'probe-menu.mjs',
     'server-catalog.mjs',
     'server-catalog-ui.mjs',
     'compat-smart-refresh.mjs',

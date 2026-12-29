@@ -5,6 +5,13 @@ const ru: LANG_MESSAGE = {
   overview: 'Обзор',
   proxies: 'Прокси',
   serverCatalog: 'Серверы',
+  massTitle: 'Массовая проверка',
+  massAll: 'Уникальные серверы в группах',
+  massOffline: 'Недоступные по данным ядра',
+  massStale: 'Без замера за последние 60 секунд',
+  massFull: 'Без кеша, включая маршруты и DIRECT',
+  massLast: 'Последняя проверка',
+  massEmpty: 'Нет подходящих серверов',
   catalogProviders: 'Провайдеры',
   catalogHint:
     'Трафик только по активным соединениям. Выберите группу, чтобы увидеть замеры для её URL.',

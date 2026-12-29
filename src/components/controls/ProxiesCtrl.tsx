@@ -4,9 +4,12 @@ import {
   allProxiesLatencyTest,
   fetchProxies,
   hasSmartGroup,
+  lastMassProbe,
+  massModes,
   proxyGroupList,
   proxyProviederList,
   updateProxyProvider,
+  type MassMode,
 } from '@/assembly/proxies'
 import { useCtrlsBar } from '@/composables/use-ctrls-bar'
 import { PROXY_SORT_TYPE, PROXY_TAB_TYPE, ROUTE_NAME, SETTINGS_MENU_KEY } from '@/constant'
@@ -31,6 +34,7 @@ import {
   twoColumnProxyGroup,
   useSmartGroupSort,
 } from '@/store/settings'
+import { activeBackend } from '@/store/setup'
 import {
   ArrowPathIcon,
   BoltIcon,
@@ -42,7 +46,7 @@ import {
   WrenchScrewdriverIcon,
 } from '@heroicons/vue/24/outline'
 import every from 'lodash/every.js'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import CtrlsBar from '../common/CtrlsBar.vue'
@@ -59,6 +63,10 @@ export default defineComponent({
     const router = useRouter()
     const isUpgrading = ref(false)
     const isAllLatencyTesting = ref(false)
+    const menuOpen = ref(false)
+    watch([activeBackend, proxiesTabShow], () => {
+      menuOpen.value = false
+    })
     const settingsModel = ref(false)
     const entryManagerModel = ref(false)
     const { isLargeCtrlsBar } = useCtrlsBar()
@@ -106,10 +114,14 @@ export default defineComponent({
     const handlerClickLatencyTestAll = async (event: MouseEvent) => {
       const force = event.shiftKey || (event.detail > 0 && held)
       cancelPress()
+      return runMass(force ? 'full' : 'all')
+    }
+    const runMass = async (mode: MassMode) => {
       if (isAllLatencyTesting.value) return
+      menuOpen.value = false
       isAllLatencyTesting.value = true
       try {
-        await allProxiesLatencyTest(force)
+        await allProxiesLatencyTest(mode)
       } finally {
         isAllLatencyTesting.value = false
       }
@@ -209,37 +221,99 @@ export default defineComponent({
         />
       )
 
+      const previous = lastMassProbe.value
       const latencyTestAll = can('latencyTest') && (
-        <button
-          class="btn btn-circle btn-sm"
-          data-testid="test-all-proxies"
-          aria-label={t('testAllProxyNodes')}
-          title={t('testAllProxyNodes') + ' · ' + t('forceProbeHint')}
-          aria-description={t('forceProbeHint')}
-          onPointerdown={(event: PointerEvent) => {
-            cancelPress()
-            if (event.isPrimary && event.button === 0) pressedAt = event.timeStamp
-          }}
-          onPointerup={(event: PointerEvent) => {
-            held = pressedAt !== undefined && event.timeStamp - pressedAt >= 600
-            pressedAt = undefined
-          }}
-          onPointercancel={cancelPress}
-          onPointerleave={() => {
-            // Touch releases implicit capture before dispatching the click.
-            if (pressedAt !== undefined) cancelPress()
-          }}
-          onContextmenu={(event: MouseEvent) => {
-            if (pressedAt !== undefined) event.preventDefault()
-          }}
-          onClick={handlerClickLatencyTestAll}
-        >
-          {isAllLatencyTesting.value ? (
-            <span class="loading loading-spinner loading-sm"></span>
-          ) : (
-            <BoltIcon class="h-4 w-4" />
+        <div class="flex shrink-0 items-center">
+          <button
+            class="btn btn-circle btn-sm"
+            data-testid="test-all-proxies"
+            aria-label={t('testAllProxyNodes')}
+            title={t('testAllProxyNodes') + ' · ' + t('forceProbeHint')}
+            aria-description={t('forceProbeHint')}
+            onPointerdown={(event: PointerEvent) => {
+              cancelPress()
+              if (event.isPrimary && event.button === 0) pressedAt = event.timeStamp
+            }}
+            onPointerup={(event: PointerEvent) => {
+              held = pressedAt !== undefined && event.timeStamp - pressedAt >= 600
+              pressedAt = undefined
+            }}
+            onPointercancel={cancelPress}
+            onPointerleave={() => {
+              // Touch releases implicit capture before dispatching the click.
+              if (pressedAt !== undefined) cancelPress()
+            }}
+            onContextmenu={(event: MouseEvent) => {
+              if (pressedAt !== undefined) event.preventDefault()
+            }}
+            onClick={handlerClickLatencyTestAll}
+          >
+            {isAllLatencyTesting.value ? (
+              <span class="loading loading-spinner loading-sm"></span>
+            ) : (
+              <BoltIcon class="h-4 w-4" />
+            )}
+          </button>
+          {can('independentLatency') && can('nodeLatencyTest') && (
+            <>
+              <button
+                class="btn btn-ghost btn-sm w-7 px-1"
+                type="button"
+                aria-haspopup="dialog"
+                data-testid="probe-menu-open"
+                title={t('massTitle')}
+                aria-label={t('massTitle')}
+                onClick={() => (menuOpen.value = true)}
+              >
+                <ChevronDownIcon class="size-4" />
+              </button>
+              <DialogWrapper
+                v-model={menuOpen.value}
+                title={t('massTitle')}
+                boxClass="max-w-md"
+              >
+                <div class="flex flex-col gap-2">
+                  {(Object.keys(massModes) as MassMode[]).map((mode) => (
+                    <button
+                      key={mode}
+                      class={[
+                        'btn h-auto min-h-10 justify-start py-2 text-left whitespace-normal',
+                        mode === 'all' ? 'btn-primary' : 'btn-soft',
+                      ]}
+                      disabled={isAllLatencyTesting.value}
+                      data-probe-mode={mode}
+                      onClick={() => runMass(mode)}
+                    >
+                      {t(massModes[mode])}
+                    </button>
+                  ))}
+                  <p class="text-base-content/70 text-xs">{t('forceProbeHint')}</p>
+                  {previous && (
+                    <section
+                      data-testid="last-mass-probe"
+                      class="bg-base-200 mt-2 rounded-xl p-3 text-sm"
+                    >
+                      <div class="mb-1 font-semibold">
+                        {t('massLast')} · {new Date(previous.time).toLocaleTimeString()}
+                      </div>
+                      <p class="whitespace-pre-line">
+                        {t('healthTestResultTip', {
+                          ...previous,
+                          name: t(massModes[previous.mode]),
+                        })}
+                      </p>
+                      <p class="text-base-content/70 mt-1 text-xs">
+                        {previous.success + previous.failed + previous.unknown
+                          ? t('healthReuseTip', { ...previous })
+                          : t('massEmpty')}
+                      </p>
+                    </section>
+                  )}
+                </div>
+              </DialogWrapper>
+            </>
           )}
-        </button>
+        </div>
       )
 
       const toggleCollapseAll = (
