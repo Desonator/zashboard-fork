@@ -34,6 +34,15 @@ const proxies = {
 }
 const profiles = []
 const pending = []
+const mutations = []
+const configReads = []
+const runtime = async (page) =>
+  page.evaluate(`(() => {
+  const panel = document.querySelector('[data-testid=clash-runtime]')
+  if (!panel) return null
+  panel.open = true
+  return Object.fromEntries([...panel.querySelectorAll('dt')].map(dt => [dt.textContent,dt.nextElementSibling.textContent]))
+})()`)
 const make = async (label) => {
   const requests = []
   const mock = await createMockServer({
@@ -41,9 +50,38 @@ const make = async (label) => {
     nodes: 1,
     connections: 3,
     async beforeRequest(req, res, pathname) {
+      if (!['GET', 'OPTIONS', 'HEAD'].includes(req.method)) mutations.push([req.method, pathname])
+      if (pathname === '/configs') {
+        configReads.push(label)
+        json(
+          res,
+          200,
+          label === 'A'
+            ? {
+                mode: 'rule',
+                ipv6: false,
+                tun: { enable: true, stack: 'mixed' },
+                dns: { 'enhanced-mode': 'fake-ip' },
+                secret: 'never-render-this',
+              }
+            : { ipv6: true, custom: 123 },
+        )
+        return true
+      }
+      if (label === 'B' && pathname === '/providers/rules') {
+        json(res, 404, {})
+        return true
+      }
+      if (label === 'B' && pathname === '/group/weights') {
+        json(res, 200, { weights: { Egress: [] } })
+        return true
+      }
       if (pathname === '/proxies') {
         requests.push(pathname)
-        json(res, 200, { proxies })
+        json(res, 200, {
+          proxies:
+            label === 'A' ? proxies : { ...proxies, Egress: { ...proxies.Egress, type: 'Smart' } },
+        })
         return true
       }
       if (pathname === '/providers/proxies') {
@@ -123,7 +161,7 @@ const release = (label, name) => {
 }
 
 try {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ width: 1440, height: 900 })
   try {
     await page.call('Network.setBlockedURLs', { urls: ['https://*'] })
     await page.call('Page.addScriptToEvaluateOnNewDocument', {
@@ -135,6 +173,15 @@ try {
         localStorage.setItem('config/connection-table-columns', '["host","type","destination"]');`,
     })
     await page.goto(assets.url + '#/settings?section=backendSettings')
+    await until(async () => (await runtime(page))?.TUN === 'mixed', 'runtime snapshot missing')
+    const first = await runtime(page)
+    assert.equal(first.IPv6, 'Off')
+    assert.equal(first.DNS, 'fake-ip')
+    assert.equal(first['Rule provider'], '0')
+    assert.equal(first['Smart weights'], undefined)
+    assert.equal(await contains(page, 'never-render-this'), false)
+    assert.deepEqual(configReads, ['A'])
+    assert.deepEqual(mutations, [])
     await until(() => contains(page, 'DNS query via core API'), 'DNS diagnostics not rendered')
     await until(
       () =>
@@ -172,6 +219,19 @@ try {
     await page.evaluate(`localStorage.setItem('setup/active-uuid','B');
       window.dispatchEvent(new StorageEvent('storage',{key:'setup/active-uuid',oldValue:'A',newValue:'B',storageArea:localStorage}));`)
     await until(() => b.requests.length > 0, 'B backend not loaded')
+    await until(
+      async () => (await runtime(page))?.['Smart weights'] === 'No Smart weights yet',
+      'Smart snapshot missing',
+    )
+    const second = await runtime(page)
+    assert.equal(second.IPv6, 'On')
+    assert.equal(second.TUN, 'Unknown')
+    assert.equal(second.DNS, 'Unknown')
+    assert.equal(second['Rule provider'], 'API unavailable')
+    assert.deepEqual(mutations, [])
+    console.log(
+      '✓ Read-only config, Smart detection and provider support follow the active profile',
+    )
     await submit(page, 'profile.test')
     await until(() => contains(page, 'B-profile.test-answer'), 'B result missing')
     release('A', 'slow-profile.test')
@@ -196,6 +256,34 @@ try {
   } finally {
     for (const item of pending) item.release()
     await page.close()
+  }
+  const mobile = await browser.newPage({ width: 360, height: 800, mobile: true })
+  try {
+    await mobile.call('Network.setBlockedURLs', { urls: ['https://*'] })
+    await mobile.call('Page.addScriptToEvaluateOnNewDocument', {
+      source: `localStorage.clear();
+        localStorage.setItem('config/language', 'ru-RU');
+        localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify(profiles))});
+        localStorage.setItem('setup/active-uuid', 'B');`,
+    })
+    await mobile.goto(assets.url + '#/settings?section=backendSettings')
+    await until(
+      async () => (await runtime(mobile))?.['Веса Smart'] === 'Данных о весах Smart пока нет',
+      'mobile Smart snapshot missing',
+    )
+    assert.ok(await contains(mobile, 'Активная конфигурация'))
+    assert.ok(
+      await mobile.evaluate(`(() => {
+      const panel = document.querySelector('[data-testid=clash-runtime]')
+      const box = panel.getBoundingClientRect()
+      return box.width > 0 && box.left >= 0 && box.right <= innerWidth && panel.scrollWidth <= panel.clientWidth
+    })()`),
+      'runtime panel overflows the mobile viewport',
+    )
+    assert.deepEqual(mutations, [])
+    console.log('✓ Russian runtime snapshot fits a 360px viewport')
+  } finally {
+    await mobile.close()
   }
 } finally {
   browser.close()

@@ -31,6 +31,7 @@
               </div>
             </div>
             <BackendSwitch :show-actions="false" />
+            <ClashRuntimePanel v-if="activeBackend?.type === 'clash'" />
           </div>
         </SettingItem>
       </div>
@@ -107,6 +108,7 @@
 import { can } from '@/assembly/backend'
 import { daeCapabilities } from '@/assembly/capabilities'
 import { coreBrand, isCoreUpdateAvailable } from '@/assembly/version'
+import ClashRuntimePanel from './ClashRuntimePanel.vue'
 import BackendVersion from '@/components/common/BackendVersion.vue'
 import BackendSwitch from '@/components/settings/backend/BackendSwitch.vue'
 import DaeGeoDataPanel from '@/components/dae/DaeGeoDataPanel.vue'
@@ -154,5 +156,4 @@ const hasVisibleItems = computed(
     showDaeGeoData.value ||
     showDnsDiagnostics.value,
 )
-
 </script>
