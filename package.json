@@ -1,6 +1,6 @@
 {
   "name": "zashboard",
-  "version": "3.30.34",
+  "version": "3.30.35",
   "description": "A Dashboard Using Clash API",
   "license": "MIT",
   "type": "module",
@@ -19,12 +19,12 @@
     "prepare": "husky",
     "preview": "vite preview",
     "test:backend-isolation": "node test/backend-isolation.mjs",
-    "test:runtime-regressions": "node test/runtime-regressions.mjs",
     "test:bench": "node test/bench.mjs",
     "test:connection-route": "node test/connection-route-model.mjs && node test/connection-route.mjs",
     "test:mock": "node test/mock-server.mjs",
     "test:real-core": "node test/real-core-smoke.mjs",
     "test:recovery": "node test/recovery.mjs",
+    "test:runtime-regressions": "node test/runtime-regressions.mjs",
     "test:setup": "node test/setup.mjs",
     "test:verify": "node test/verify.mjs",
     "type-check": "vue-tsc --build --force"

@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## [3.30.35](https://github.com/Desonator/zashboard-fork/compare/v3.30.34...v3.30.35) (2026-12-29)
 
-* Explicit per-backend ASClash management choice; distinguish confirmed core identity from a user-declared source.
+* Protect every Clash profile from configuration writes and keep configuration management in LuCI. Distinguish detected core identity from a user-declared source.
+* Show a read-only summary of active settings and available API data, including Smart weights and rule counters.
+* Inspect reported routes and compare up to five other connections from the same client to the same domain.
 * Respect expected-status and test-URL health, distinguish Prizrak sampling eligibility from the last probe, deduplicate manual latency tests and preserve fixed selections.
 * Refresh Smart weights and provider data at bounded cadences, with per-group errors and bounded browser history.
 * Clarify API DNS diagnostics and prevent stale results; distinguish direct, proxied and unknown egress without assuming UDP/443 is QUIC.

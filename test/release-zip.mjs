@@ -5,6 +5,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const archive = resolve(process.argv[2] ?? 'dist-no-fonts.zip')
+const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'))
+if (lock.version !== manifest.version || lock.packages[''].version !== manifest.version) {
+  throw new Error('Release version differs between package.json and package-lock.json')
+}
 const unpacked = mkdtempSync(join(tmpdir(), 'zashboard-release-zip-'))
 const unzip = (args, options = {}) => execFileSync('unzip', args, options)
 const digest = () => createHash('sha256').update(readFileSync(archive)).digest('hex')
