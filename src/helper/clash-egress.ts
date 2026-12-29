@@ -3,6 +3,7 @@ export type ConnectionEgress = 'direct' | 'proxy' | 'unknown'
 type EgressNode = {
   type?: string
   'dialer-proxy'?: string
+  'provider-name'?: string
 }
 
 // Recognise transport outbounds, not rule actions or group names. Unknown types
@@ -64,3 +65,31 @@ export const mergeConnectionEgress = (
   left: ConnectionEgress,
   right: ConnectionEgress,
 ): ConnectionEgress => (left === right ? left : 'unknown')
+
+// The first raw hop is the only candidate for the terminal node. In particular,
+// never fill an incomplete chain from a group's current selection or Smart rank.
+export const inspectClashEgress = (
+  chains: readonly string[] | null | undefined,
+  nodes: Record<string, EgressNode>,
+) => {
+  if (
+    !Array.isArray(chains) ||
+    !chains.length ||
+    chains.some((hop) => typeof hop !== 'string' || !hop.trim() || hop.trim() === '-')
+  ) {
+    return { kind: 'unknown' } as const
+  }
+  const name = chains[0]
+  const node = Object.hasOwn(nodes, name) ? nodes[name] : undefined
+  const type = typeof node?.type === 'string' ? node.type.toLowerCase() : ''
+  if (['reject', 'rejectdrop', 'reject-drop', 'block'].includes(type)) {
+    return { kind: 'reject', name } as const
+  }
+  const kind = classifyClashEgress(chains, nodes)
+  if (kind === 'direct' && DIRECT_TYPES.has(type)) return { kind, name } as const
+  if (kind === 'proxy' && PROXY_TYPES.has(type)) {
+    const provider = node?.['provider-name']
+    return { kind, name, provider: typeof provider === 'string' ? provider.trim() : '' } as const
+  }
+  return { kind: 'unknown' } as const
+}

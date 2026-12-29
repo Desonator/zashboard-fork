@@ -1,4 +1,4 @@
-import type { ClashConnectionRawMessage } from '@/types'
+import type { ClashConnectionRawMessage, ConnectionRawMessage } from '@/types'
 
 const reportedText = (value: unknown) =>
   typeof value === 'string' && value.trim() !== '-' ? value.trim() : ''
@@ -10,7 +10,11 @@ export const explainClashConnectionRoute = (
   const domain = reportedText(metadata?.host)
   const sniffed = reportedText(metadata?.sniffHost)
   const destinationIP = reportedText(metadata?.destinationIP)
-  const port = reportedText(metadata?.destinationPort)
+  const rawPort: unknown = metadata?.destinationPort
+  const port =
+    typeof rawPort === 'number' && Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535
+      ? String(rawPort)
+      : reportedText(rawPort)
   const host =
     destinationIP.includes(':') && !destinationIP.startsWith('[')
       ? `[${destinationIP}]`
@@ -30,4 +34,46 @@ export const explainClashConnectionRoute = (
     rulePayload: reportedText(connection.rulePayload),
     path,
   }
+}
+
+const domainKey = (metadata: ClashConnectionRawMessage['metadata']) =>
+  (reportedText(metadata?.host) || reportedText(metadata?.sniffHost))
+    .toLowerCase()
+    .replace(/\.$/, '')
+
+// Scan only on demand. Keep the five most recent matching starts across both
+// buffers without sorting the entire connections list or storing another history.
+export const recentClashRoutes = (
+  selected: ClashConnectionRawMessage,
+  active: readonly ConnectionRawMessage[],
+  closed: readonly ConnectionRawMessage[],
+) => {
+  const domain = domainKey(selected.metadata)
+  const source = reportedText(selected.metadata?.sourceIP)
+  const recent: { id: string; start: number; connection: ClashConnectionRawMessage }[] = []
+  if (!domain || !source) return []
+  for (const buffer of [active, closed]) {
+    for (const item of buffer) {
+      if (
+        !('metadata' in item) ||
+        !item.id ||
+        item.id === selected.id ||
+        reportedText(item.metadata?.sourceIP) !== source ||
+        domainKey(item.metadata) !== domain
+      )
+        continue
+      const start = typeof item.start === 'number' ? item.start : Date.parse(item.start)
+      if (!Number.isFinite(start) || recent.some((entry) => entry.id === item.id)) continue
+      const index = recent.findIndex((entry) => entry.start < start)
+      if (index < 0 && recent.length === 5) continue
+      recent.splice(index < 0 ? recent.length : index, 0, { id: item.id, start, connection: item })
+      if (recent.length > 5) recent.pop()
+    }
+  }
+  return recent.map(({ id, start, connection }) => ({
+    id,
+    start,
+    network: reportedText(connection.metadata.network).toUpperCase(),
+    route: explainClashConnectionRoute(connection),
+  }))
 }

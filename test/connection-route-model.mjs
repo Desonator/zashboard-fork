@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
-import { explainClashConnectionRoute } from '../src/helper/clash-connection-route.ts'
+import {
+  explainClashConnectionRoute,
+  recentClashRoutes,
+} from '../src/helper/clash-connection-route.ts'
+import { inspectClashEgress } from '../src/helper/clash-egress.ts'
 
 const raw = {
   metadata: {
@@ -63,3 +67,90 @@ assert.deepEqual(explainClashConnectionRoute({ rule: '-', chains: null }), {
   path: [],
 })
 console.log('Route model: exact API evidence, IPv6, reported order and unknown fields')
+
+const selected = { ...raw, id: 'selected', metadata: { ...raw.metadata, sourceIP: '192.0.2.1' } }
+const sample = (n, host = 'VIDEO.example.', sourceIP = '192.0.2.1') => ({
+  id: String(n),
+  start: new Date(1700000000000 + n * 1000).toISOString(),
+  metadata: { host, sourceIP, network: 'udp' },
+  chains: ['Node ' + n, 'Auto'],
+  rule: 'RuleSet',
+  rulePayload: 'video',
+})
+const active = [
+  sample(3),
+  sample(8),
+  sample(12, 'another.example'),
+  sample(15, 'video.example', '192.0.2.2'),
+  { ...sample(14), id: 'selected' },
+]
+const closed = [
+  sample(2),
+  sample(5),
+  sample(8),
+  sample(7),
+  sample(1),
+  sample(4),
+  sample(6),
+  { ...sample(20), start: 'invalid' },
+  { id: 'dae' },
+]
+const recent = recentClashRoutes(selected, active, closed)
+assert.deepEqual(
+  recent.map((row) => row.id),
+  ['8', '7', '6', '5', '4'],
+)
+assert.deepEqual(recent[0].route.path, ['Auto', 'Node 8'])
+assert.equal(recent[0].network, 'UDP')
+assert.equal(recent[0].route.rulePayload, 'video')
+assert.equal(
+  recentClashRoutes({ ...selected, metadata: { host: 'video.example' } }, active, closed).length,
+  0,
+)
+assert.equal(
+  recentClashRoutes({ ...selected, metadata: { sourceIP: '192.0.2.1' } }, active, closed).length,
+  0,
+)
+assert.equal(
+  recentClashRoutes(
+    selected,
+    [{ ...sample(1, ''), metadata: { sourceIP: '192.0.2.1', sniffHost: 'video.example' } }],
+    [],
+  ).length,
+  1,
+)
+assert.equal(
+  explainClashConnectionRoute({ metadata: { destinationIP: '::1', destinationPort: 443 } })
+    .destination,
+  '[::1]:443',
+)
+const nodes = {
+  Auto: { type: 'Smart', now: 'Another' },
+  Proxy: { type: 'Vless', 'provider-name': 'Example' },
+  Free: { type: 'Freedom' },
+  Blocked: { type: 'RejectDrop' },
+  Dialed: { type: 'Direct', 'dialer-proxy': 'Auto' },
+}
+assert.deepEqual(inspectClashEgress(['Proxy', 'Auto'], nodes), {
+  kind: 'proxy',
+  name: 'Proxy',
+  provider: 'Example',
+})
+assert.deepEqual(inspectClashEgress(['Free', 'Auto'], nodes), { kind: 'direct', name: 'Free' })
+assert.deepEqual(inspectClashEgress(['Blocked'], nodes), { kind: 'reject', name: 'Blocked' })
+for (const chain of [
+  [],
+  null,
+  ['Auto'],
+  ['DIRECT'],
+  ['Dialed'],
+  ['missing', 'Auto'],
+  ['', 'Proxy'],
+  [null, 'Free'],
+  ['constructor'],
+]) {
+  assert.equal(inspectClashEgress(chain, nodes).kind, 'unknown')
+}
+console.log(
+  'Inspector: reported leaf, provider, ambiguous egress and five latest same-client domain routes',
+)

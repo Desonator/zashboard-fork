@@ -35,6 +35,7 @@ jobs:
         run: |
           pnpm test:runtime-regressions
           node test/clash-runtime.mjs
+          node test/connection-route-model.mjs
           node test/compat-diagnostics-model.mjs
           node test/compat-health-model.mjs
           pnpm type-check
