@@ -8,6 +8,7 @@ import { createMockServer } from './mock-server.mjs'
 
 const requests = []
 let providerOnly = false
+let failedRequest = false
 const mock = await createMockServer({
   groups: 11,
   nodes: 10,
@@ -15,6 +16,18 @@ const mock = await createMockServer({
   connections: 0,
   beforeRequest(req, res, path) {
     requests.push({ path, method: req.method })
+    if (failedRequest && (path.endsWith('/delay') || path.endsWith('/healthcheck'))) {
+      // Automatic checks succeed while every dashboard request fails.
+      for (const node of mock.nodeNames) {
+        mock.proxies[node].extra[mock.providers['provider-0'].testUrl] = {
+          alive: true,
+          history: [{ time: new Date().toISOString(), delay: 33 }],
+        }
+      }
+      res.writeHead(503, { 'access-control-allow-origin': '*' })
+      res.end('{}')
+      return true
+    }
     if (providerOnly && path === '/proxies') {
       const proxies = { ...mock.proxies }
       for (const name of mock.nodeNames) delete proxies[name]
@@ -278,6 +291,15 @@ try {
     'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))',
   )
   assert.equal((await mass()).length, 10, 'subscription revision must expire every old probe')
+  failedRequest = true
+  await page.goto(assets.url + '?race=1#/proxies')
+  await ready(() => page.evaluate(`!!document.querySelector('${header}')`))
+  assert.equal((await mass()).length, 10)
+  await ready(() =>
+    page.evaluate("document.body.innerText.includes('0 passed, 0 failed, 10 unverified')"),
+  )
+  failedRequest = false
+  assert.equal((await mass()).length, 10, 'unverified checks must not populate the cache')
   console.log(
     'Provider-only automatic update: zero background probes, one changed node, full revision reset',
   )

@@ -109,7 +109,12 @@ const verdictFor = (probe: ProbeSpec, before: ProxyHealth, result: ProbeResult) 
   if (!probe.scoped) {
     return result.error || !(Number(result.delay) > NOT_CONNECTED) ? 'failed' : 'passed'
   }
-  return classifyNewProbe(before, healthSnapshot(probe))
+  if (result.error || !Number.isFinite(result.delay)) return 'unknown'
+  const after = healthSnapshot(probe)
+  const verdict = classifyNewProbe(before, after)
+  // Only a matching positive delay corroborates a success. A zero history
+  // sample can still mean an expected-status rejection despite a positive delay.
+  return verdict === 'passed' && result.delay !== after.latency ? 'unknown' : verdict
 }
 
 const refreshHealth = async (owns: () => boolean) => {
@@ -306,7 +311,7 @@ const runBatch = async (
     pendingIPv6.delete(key)
     if (!refreshed || !current(entry.probe) || !entry.result.measured) continue
     const sample = healthSnapshot(entry.probe)
-    const verdict = classifyNewProbe(entry.before, sample)
+    const verdict = verdictFor(entry.probe, entry.before, entry.result)
     if (verdict === 'failed' || (verdict === 'passed' && sample.latency === entry.result.delay))
       ipv6Cache.remember(key, sample, entry.result.measured)
   }
