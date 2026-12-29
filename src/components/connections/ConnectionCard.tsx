@@ -30,7 +30,8 @@ import {
   NoSymbolIcon,
   XMarkIcon,
 } from '@heroicons/vue/24/outline'
-import { first, last } from 'lodash'
+import first from 'lodash/first.js'
+import last from 'lodash/last.js'
 import { defineComponent } from 'vue'
 import type { JSX } from 'vue/jsx-runtime'
 import HighlightText from '../common/HighlightText.vue'

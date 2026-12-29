@@ -197,7 +197,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import type { DaeConnectionRawMessage, DaeFlowStep } from '@/types'
 import * as ipaddr from 'ipaddr.js'
-import { last } from 'lodash'
+import last from 'lodash/last.js'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import VueJsonPretty from 'vue-json-pretty'

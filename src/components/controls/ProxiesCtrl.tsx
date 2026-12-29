@@ -41,7 +41,7 @@ import {
   RectangleStackIcon,
   WrenchScrewdriverIcon,
 } from '@heroicons/vue/24/outline'
-import { every } from 'lodash'
+import every from 'lodash/every.js'
 import { computed, defineComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'

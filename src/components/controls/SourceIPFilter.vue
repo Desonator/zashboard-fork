@@ -15,7 +15,8 @@ import { connections, sourceIPFilter } from '@/store/connections'
 import { resolveClientHostname } from '@/store/settings'
 import { activeUuid } from '@/store/setup'
 import * as ipaddr from 'ipaddr.js'
-import { isEqual, uniq } from 'lodash'
+import isEqual from 'lodash/isEqual.js'
+import uniq from 'lodash/uniq.js'
 import { computed, ref, watch } from 'vue'
 
 const sourceIPs = computed(() => {

@@ -14,6 +14,13 @@ let compressed = 0
 for (const file of files) {
   const data = readFileSync(join(root, file))
   const ext = extname(file)
+  // The full Lodash build embeds the template compiler, unused by the dashboard.
+  if (ext === '.js') {
+    assert.ok(
+      !data.includes('lodash.templateSources'),
+      `Unexpected Lodash template compiler in ${file}`,
+    )
+  }
   sizes[ext] = (sizes[ext] ?? 0) + data.length
   total += data.length
   compressed += deflateRawSync(data).length

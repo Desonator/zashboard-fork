@@ -6,7 +6,7 @@ import { BarChart, LineChart, SankeyChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { debounce } from 'lodash'
+import debounce from 'lodash/debounce.js'
 import type { ComputedRef, Ref } from 'vue'
 import { nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 

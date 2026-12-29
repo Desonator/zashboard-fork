@@ -13,7 +13,7 @@ import type {
   RuleProvider,
 } from '@/types'
 import axios from 'axios'
-import { debounce } from 'lodash'
+import debounce from 'lodash/debounce.js'
 import ReconnectingWebSocket from 'reconnectingwebsocket'
 import { shallowRef } from 'vue'
 import './http'

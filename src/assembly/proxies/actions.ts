@@ -7,7 +7,7 @@ import { notifyRequestError } from '@/helper/request-error'
 import { automaticDisconnection, iconReflectList, IPv6test } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import type { Proxy } from '@/types'
-import { last } from 'lodash'
+import last from 'lodash/last.js'
 import { clearSmartWeights, initSmartWeights } from './smart'
 import { canPinProxyGroup, IPv6Map, proxyGroupList, proxyMap, proxyProviederList } from './state'
 

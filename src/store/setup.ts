@@ -1,6 +1,7 @@
 import { useStorage } from '@/composables/use-storage'
 import type { Backend } from '@/types'
-import { isEqual, omit } from 'lodash'
+import isEqual from 'lodash/isEqual.js'
+import omit from 'lodash/omit.js'
 import { v4 as uuid } from 'uuid'
 import { computed, ref } from 'vue'
 import { sourceIPLabelList } from './settings'

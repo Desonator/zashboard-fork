@@ -10,7 +10,7 @@ import { isHiddenGroup } from '@/helper'
 import { proxiesTabShow } from '@/store/proxies'
 import { groupsInActiveFolder, isProxyFolderModeActive } from '@/store/proxy-folders'
 import { displayGlobalByMode, manageHiddenGroup } from '@/store/settings'
-import { isEmpty } from 'lodash'
+import isEmpty from 'lodash/isEmpty.js'
 import { computed, ref } from 'vue'
 import {
   isProxyNodeSearchMode,

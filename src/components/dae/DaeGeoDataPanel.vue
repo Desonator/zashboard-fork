@@ -213,7 +213,7 @@ import type {
   DaeGeoDataSettings,
   DaeGeoDataSettingsPatch,
 } from '@/types'
-import { isEqual } from 'lodash'
+import isEqual from 'lodash/isEqual.js'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 

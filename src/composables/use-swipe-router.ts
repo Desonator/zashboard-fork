@@ -11,7 +11,7 @@ import { proxiesTabShow } from '@/store/proxies'
 import { rulesTabShow } from '@/store/rules'
 import { swipeInPages, swipeInTabs } from '@/store/settings'
 import { useEventListener } from '@vueuse/core'
-import { flatten } from 'lodash'
+import flatten from 'lodash/flatten.js'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

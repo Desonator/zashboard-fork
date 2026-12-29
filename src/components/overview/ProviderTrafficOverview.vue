@@ -72,7 +72,7 @@
 <script setup lang="ts">
 import { prettyBytesHelper } from '@/helper/utils'
 import { proxyProviederList } from '@/assembly/proxies'
-import { toFinite } from 'lodash'
+import toFinite from 'lodash/toFinite.js'
 import { computed } from 'vue'
 
 interface ProviderTrafficInfo {
