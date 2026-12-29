@@ -14,6 +14,7 @@ Zashboard — веб-панель для управления прокси и п
 | Поиск правил | `node test/rules-ui.mjs` |
 | Обзор, глобус, журналы, тема и язык | `node test/dashboard-ui.mjs` |
 | Запуск PWA после остановки сервера и загрузка флагов | `node test/offline-ui.mjs` |
+| Сравнение флагов с предыдущей версией | Задайте `ZASHBOARD_REFERENCE_FLAGS` как путь к исходному файлу NotoEmoji и запустите `node test/offline-ui.mjs`. Chrome сравнит пиксели и ширину каждой пары региональных символов и трёх флагов Великобритании при 14, 24 и 48 px. |
 | Размер и ресурсы сборки | `node test/build-assets.mjs all` или `node test/build-assets.mjs none` |
 | Совместимость DNS/маршрутов и Smart-весов | `node test/compat-diagnostics-model.mjs`, `node test/compat-diagnostics-ui.mjs`, `node test/compat-smart-refresh.mjs` |
 | Архив релиза | [Проверка ZIP](#проверка-zip-перед-публикацией) |
