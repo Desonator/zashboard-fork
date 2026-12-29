@@ -135,17 +135,29 @@
           <span v-if="health.lastAttempt && Number.isFinite(Date.parse(health.lastAttempt.time))">{{
             fromNow(health.lastAttempt.time)
           }}</span>
-          <strong
-            class="text-sm tabular-nums"
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            :aria-label="t('latency') + ' · ' + t('moreDetails') + ' · ' + row.node.name"
+            @click="
+              openProbeDetails?.({
+                name: row.node.name,
+                group,
+                provider: row.provider,
+                catalog: true,
+              })
+            "
+            class="min-h-6 cursor-pointer text-sm font-bold tabular-nums underline decoration-dotted underline-offset-4"
             data-testid="server-delay"
-            >{{
+          >
+            {{
               health.state === 'unknown'
                 ? t('catalogNone')
                 : health.state === 'failed'
                   ? t('smartFailed')
                   : ms(health.latency)
-            }}</strong
-          >
+            }}
+          </button>
         </div>
         <div
           v-if="stats.samples.length > 1"
@@ -227,10 +239,12 @@ import { serverCatalog, serverUsage, serverOwners, type ServerRow } from '@/help
 import { smartProbes } from '@/helper/smart-analytics'
 import { fromNow, prettyBytesHelper } from '@/helper/utils'
 import { BoltIcon } from '@heroicons/vue/24/outline'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, inject, reactive, ref, watch } from 'vue'
+import { openProbeDetailsKey } from '@/store/proxies'
 import { useI18n } from 'vue-i18n'
 
 const emit = defineEmits<{ reset: [] }>()
+const openProbeDetails = inject(openProbeDetailsKey, null)
 const { t } = useI18n()
 const ms = (v?: number) => (v === undefined ? '—' : v + ' ms')
 const search = ref('')

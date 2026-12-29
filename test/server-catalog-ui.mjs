@@ -51,6 +51,24 @@ try {
     await until(`document.querySelectorAll('${card}').length===1`)
     await select('[data-testid=server-group]', 'Group-001')
     await until("document.querySelector('[data-testid=server-delay]')?.innerText==='70 ms'")
+    const details = '[data-testid=probe-details]'
+    const trigger = '[data-testid=server-delay]'
+    await p.evaluate(`document.querySelector('${trigger}').focus()`)
+    assert.equal(await p.evaluate('document.activeElement.dataset.testid'), 'server-delay')
+    for (const type of ['keyDown', 'keyUp'])
+      await p.call('Input.dispatchKeyEvent', {
+        type,
+        key: 'Enter',
+        code: 'Enter',
+        windowsVirtualKeyCode: 13,
+        text: type === 'keyDown' ? '\r' : '',
+      })
+    await until(`document.querySelector('${details}')?.innerText.includes('Group-001')`)
+    assert.equal(await p.evaluate(`document.querySelectorAll('${details} time').length`), 3)
+    assert.ok(await p.evaluate(`document.querySelector('${details}').innerText.includes('${url}')`))
+    assert.ok(await p.evaluate(`document.querySelector('${details}').scrollWidth<=innerWidth`))
+    await click('[role=dialog].modal-open [aria-label=close]')
+    await until(`!document.querySelector('${details}')`)
     assert.equal(
       await p.evaluate("document.querySelector('[data-testid=server-url]').innerText"),
       url,

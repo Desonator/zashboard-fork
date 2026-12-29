@@ -137,6 +137,17 @@ try {
   assert.match(tooltip, /Core interval · 60s/)
   assert.match(tooltip, /Passed · 1 of 2 \(50%\)/)
   assert.doesNotMatch(tooltip, /Invalid Date/)
+  const historyButton = '[data-group-name=Group-000] [data-testid=probe-details-open]'
+  await page.evaluate(`document.querySelector('${historyButton}').click()`)
+  await ready(() =>
+    page.evaluate(
+      "document.querySelector('[data-testid=probe-details]')?.innerText.includes('Passed · 1 of 2 (50%)')",
+    ),
+  )
+  await page.evaluate(
+    "document.querySelector('[role=dialog].modal-open [aria-label=close]').click()",
+  )
+  await ready(() => page.evaluate("!document.querySelector('[data-testid=probe-details]')"))
   assert.equal(probes().length, 0)
   await page.evaluate(`document.querySelector('${header}').click()`)
   const batches = [await mass(), await mass(), await mass()]

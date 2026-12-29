@@ -73,11 +73,21 @@
       </div>
     </div>
     <ProxyGroupChainModal />
+    <DialogWrapper
+      v-model="detailsOpen"
+      :title="$t('latency')"
+      box-class="max-w-md"
+    >
+      <ProbeDetails
+        v-if="details"
+        :target="details"
+      />
+    </DialogWrapper>
   </div>
 </template>
 
 <script setup lang="ts">
-import { proxiesTabShow } from '@/store/proxies'
+import { proxiesTabShow, openProbeDetailsKey, type ProbeTarget } from '@/store/proxies'
 import VirtualColumn from '@/components/common/VirtualColumn.vue'
 import ProxiesCtrl from '@/components/controls/ProxiesCtrl'
 import FolderManagerPanel from '@/components/proxies/folders/FolderManagerPanel.vue'
@@ -114,6 +124,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch,
 } from 'vue'
@@ -124,6 +135,29 @@ const { padding } = usePaddingForViews({
 })
 const renderPageItems = renderProxiesPageItems
 const proxiesRef = ref<HTMLElement | null>(null)
+const ProbeDetails = defineAsyncComponent(() => import('@/components/proxies/ProbeDetails.vue'))
+const details = ref<ProbeTarget>()
+const detailsOpen = ref(false)
+let trigger: HTMLElement | null = null
+provide(openProbeDetailsKey, (target) => {
+  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  details.value = target
+  detailsOpen.value = true
+})
+watch([activeBackend, proxiesTabShow], () => {
+  detailsOpen.value = false
+  trigger = null
+})
+watch(
+  detailsOpen,
+  (open) => {
+    if (open) return
+    details.value = undefined
+    trigger?.focus({ preventScroll: true })
+    trigger = null
+  },
+  { flush: 'post' },
+)
 const PROXY_REFRESH_INTERVAL = 10_000
 const PROVIDER_REFRESH_INTERVAL = 30_000
 let proxyRefreshTimer: ReturnType<typeof setInterval> | undefined

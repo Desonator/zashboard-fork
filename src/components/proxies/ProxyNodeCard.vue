@@ -56,6 +56,21 @@
           {{ typeDescription }}
         </span>
       </div>
+      <button
+        v-if="openProbeDetails && can('independentLatency')"
+        type="button"
+        class="btn btn-ghost btn-xs -my-1 ml-auto size-6 shrink-0 p-1"
+        data-testid="probe-details-open"
+        aria-haspopup="dialog"
+        :aria-label="t('latency') + ' · ' + t('moreDetails') + ' · ' + node.name"
+        :title="t('moreDetails')"
+        @contextmenu.stop.prevent
+        @click.stop="
+          openProbeDetails({ name: node.name, group: groupName, provider: providerName })
+        "
+      >
+        <ChartBarIcon class="size-4" />
+      </button>
       <LatencyTag
         :class="[latencyTagSizeClass, 'shrink-0']"
         :name="node.name"
@@ -70,7 +85,9 @@
 
 <script setup lang="ts">
 import { canPinProxyGroup, handlerProxySelect, smartWeightsMap } from '@/assembly/proxies'
-import { LockClosedIcon, LockOpenIcon } from '@heroicons/vue/24/outline'
+import { ChartBarIcon, LockClosedIcon, LockOpenIcon } from '@heroicons/vue/24/outline'
+import { can } from '@/assembly/backend'
+import { openProbeDetailsKey } from '@/store/proxies'
 import { getSmartWeightHistory } from '@/assembly/proxies/smart'
 import { useTooltip } from '@/composables/use-tooltip'
 import { PROXY_CARD_SIZE, PROXY_SORT_TYPE } from '@/constant'
@@ -90,6 +107,7 @@ import LatencyTag from './LatencyTag.vue'
 import ProxyIcon from './ProxyIcon.vue'
 
 const { t } = useI18n()
+const openProbeDetails = inject(openProbeDetailsKey, null)
 const { showTip } = useTooltip()
 const props = defineProps<{
   name: string
