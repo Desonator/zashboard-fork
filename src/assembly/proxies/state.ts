@@ -1,5 +1,4 @@
 import { can } from '@/assembly/backend'
-import { useStorage } from '@/composables/use-storage'
 import { PROXY_TYPE, TEST_URL } from '@/constant'
 import { countSmartGroups } from '@/helper/clash-runtime'
 import { walkProxyChain } from '@/helper/proxy-chain'
@@ -10,7 +9,7 @@ import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 
 export const proxyGroupList = ref<string[]>([])
 export const proxyMap = ref<Record<string, Proxy>>({})
-export const IPv6Map = useStorage<Record<string, boolean>>('cache/ipv6-map', {})
+export const IPv6Map = ref<Record<string, boolean>>({})
 export const proxyProviederList = ref<ProxyProvider[]>([])
 
 export type LatencyMap = Map<string, number>

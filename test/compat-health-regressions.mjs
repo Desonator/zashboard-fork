@@ -336,6 +336,72 @@ try {
     'provider revision must invalidate the previous measurements',
   )
   console.log('360px touch hold, forced click and provider revision passed')
+  await until(
+    () => page.evaluate("!document.querySelector('[data-testid=test-all-proxies] .loading')"),
+    'last batch pending',
+  )
+  await page.call('Emulation.setTouchEmulationEnabled', { enabled: false })
+  await page.call('Emulation.setDeviceMetricsOverride', {
+    width: 1440,
+    height: 900,
+    mobile: false,
+    deviceScaleFactor: 1,
+  })
+  await page.call('Page.addScriptToEvaluateOnNewDocument', {
+    source: "localStorage.setItem('config/ipv6-test','true')",
+  })
+  const ipv6URL = 'https://ipv6.google.com/generate_204'
+  for (const [i, url] of [goodURL, otherURL, providerURL].entries()) {
+    Object.assign(mock.proxies[groups[i]], { all: [a], now: a, testUrl: url })
+  }
+  await control(58, 350)
+  await page.goto(assets.url + '?ipv6=1#/proxies')
+  await until(
+    () => page.evaluate(`!!document.querySelector('${header(2)}')`),
+    'IPv6 groups missing',
+  )
+  const v6Start = requests.length
+  const urls = () =>
+    probeRequests(v6Start).map((r) => new URL(r.url, mock.url).searchParams.get('url'))
+  await Promise.all([click(header(0)), click(header(1))])
+  await until(
+    () => urls().includes(goodURL) && urls().includes(otherURL),
+    'parallel groups not tested',
+  )
+  assert.equal(
+    urls().filter((u) => u === ipv6URL).length,
+    1,
+    'concurrent groups duplicated IPv6 test',
+  )
+  await until(
+    () => page.evaluate("!document.querySelector('.collapse-motion-header .loading')"),
+    'IPv6 pending',
+  )
+  await click(header(2))
+  await until(() => urls().includes(providerURL), 'third group missing')
+  assert.equal(urls().filter((u) => u === ipv6URL).length, 1, 'fresh IPv6 result was not reused')
+  console.log('Three different group URLs share a single IPv6 check')
+  await until(
+    () => page.evaluate("!document.querySelector('.collapse-motion-header .loading')"),
+    'third group pending',
+  )
+  await click(groupSelector(groups[0]) + ' .collapse-motion-header')
+  const showsIPv6 = async () => (await groupInfo(groups[0])).text.includes('IPv6')
+  await until(showsIPv6, 'confirmed IPv6 support missing')
+  mock.proxies[a].extra[ipv6URL] = {
+    alive: false,
+    history: [{ time: new Date().toISOString(), delay: 0 }],
+  }
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await until(async () => !(await showsIPv6()), 'failed automatic check left stale IPv6 support')
+  assert.equal(urls().length, 4, 'passive refresh must not probe')
+  await control(64)
+  await click(card(0))
+  await until(
+    async () => urls().length >= 6 && (await showsIPv6()),
+    'manual test did not recheck IPv6',
+  )
+  assert.equal(urls().filter((u) => u === ipv6URL).length, 2)
 } finally {
   await page.close()
   browser.close()

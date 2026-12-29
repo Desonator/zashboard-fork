@@ -95,6 +95,7 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
     if (!ownsSession()) return
     if (ready || backendProbe.value?.status !== 'failed') {
       nextBackendLinkEpoch()
+      resetLatencyTests()
       clearSmartWeights()
       resetClashRuntime()
     }
@@ -158,6 +159,7 @@ const startClashRecovery = (backend: Backend, id: number, previouslyReady: boole
         // Invalidate queued requests and cached capabilities before new snapshots.
         ready = false
         nextBackendLinkEpoch()
+        resetLatencyTests()
         clearSmartWeights()
         resetClashRuntime()
         stopStreams()

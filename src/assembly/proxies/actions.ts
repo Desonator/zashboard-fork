@@ -14,7 +14,8 @@ import { canPinProxyGroup, IPv6Map, proxyGroupList, proxyMap, proxyProviederList
 const getIPv6FromExtra = (proxy: Proxy) => {
   const ipv6History = proxy.extra?.[IPV6_TEST_URL]?.history
 
-  return (last(ipv6History)?.delay ?? NOT_CONNECTED) > NOT_CONNECTED
+  const delay = last(ipv6History)?.delay
+  return delay === undefined ? undefined : delay > NOT_CONNECTED
 }
 
 let fetchRequestId = 0
@@ -96,8 +97,9 @@ export const fetchProxies = async (
       if (iconReflect) {
         proxyMap.value[name].icon = iconReflect.icon
       }
-      if (IPv6test.value && getIPv6FromExtra(proxy)) {
-        IPv6Map.value[name] = true
+      if (IPv6test.value) {
+        const supported = getIPv6FromExtra(proxy)
+        if (supported !== undefined) IPv6Map.value[name] = supported
       }
 
       if (proxy.type?.toLowerCase() === PROXY_TYPE.Smart) {

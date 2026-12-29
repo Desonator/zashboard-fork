@@ -122,11 +122,16 @@ const refreshHealth = async (owns: () => boolean) => {
 }
 
 const cache = createProbeCache()
+const ipv6Cache = createProbeCache()
+const pendingIPv6 = new Map<string, Promise<void>>()
 // Keep the reservation through history publication, including time in the limiter.
 const pending = shallowReactive(new Map<string, Promise<Verdict>>())
 let refreshQueue = Promise.resolve(false)
 export const resetLatencyTests = () => {
   pending.clear()
+  pendingIPv6.clear()
+  ipv6Cache.clear()
+  IPv6Map.value = {}
   cache.clear()
   refreshQueue = Promise.resolve(false)
 }
@@ -157,7 +162,7 @@ const testIndividualBatch = async (
   let cached = 0
   let joined = 0
   // Register synchronously so even another click in this tick joins this batch.
-  const run = Promise.resolve().then(() => runBatch(fresh, owns, notifyKey, name))
+  const run = Promise.resolve().then(() => runBatch(fresh, owns, notifyKey, name, force))
   const verdicts = await Promise.all(
     probes.map((probe) => {
       if (ambiguous(probe)) return 'unknown' as const
@@ -201,6 +206,7 @@ const runBatch = async (
   owns: () => boolean,
   notifyKey: string,
   name: string,
+  force: boolean,
 ) => {
   const verdicts = new Map<string, Verdict>()
   if (!probes.length || !owns()) return verdicts
@@ -210,7 +216,10 @@ const runBatch = async (
     p.profile === pingProfileKey(proxyMap.value[p.group ?? p.name]?.pingConfig)
   const before = new Map<string, ProxyHealth>()
   const results = new Map<string, ProbeResult>()
-  const ipv6Tasks = new Map<string, Promise<void>>()
+  const ownedIPv6 = new Map<
+    string,
+    { task: Promise<void>; probe: ProbeSpec; before: ProxyHealth; result: ProbeResult }
+  >()
   const ipv6NodeKey = (probe: ProbeSpec) => JSON.stringify([probe.provider, probe.name])
   const explicitIpv6 = new Set(
     probes.filter((probe) => probe.url === IPV6_TEST_URL).map(ipv6NodeKey),
@@ -219,29 +228,34 @@ const runBatch = async (
     if (!IPv6test.value || probe.url === IPV6_TEST_URL || explicitIpv6.has(ipv6NodeKey(probe)))
       return Promise.resolve()
     const now = getNowProxyNodeName(probe.name)
-    const provider = getProviderNameByProxy(now)
-    const key = JSON.stringify([provider, now])
-    let task = ipv6Tasks.get(key)
-    if (!task) {
-      task = (async () => {
-        if (!owns()) return
-        try {
-          const delay = await testNodeLatency({
-            name: now,
-            provider,
-            url: IPV6_TEST_URL,
-            timeout: 2000,
-            profile: '',
-            scoped: false,
-            expected: probe.url === IPV6_TEST_URL ? probe.expected : undefined,
-          })
-          if (owns()) IPv6Map.value[now] = delay > NOT_CONNECTED
-        } catch {
-          if (owns()) IPv6Map.value[now] = false
-        }
-      })()
-      ipv6Tasks.set(key, task)
+    const provider = now === probe.name ? probe.provider : getProviderNameByProxy(now)
+    const aux: ProbeSpec = {
+      name: now,
+      provider,
+      url: IPV6_TEST_URL,
+      timeout: 2000,
+      scoped: true,
+      profile: pingProfileKey(proxyMap.value[now]?.pingConfig),
+      revision: revisionOf(now, provider),
     }
+    const key = probeKey(aux)
+    const existing = pendingIPv6.get(key)
+    if (existing) return existing
+    const previous = healthSnapshot(aux)
+    if (!force && ipv6Cache.read(key, previous)) return Promise.resolve()
+    ipv6Cache.forget(key)
+    const result: ProbeResult = {}
+    const task = (async () => {
+      try {
+        result.delay = await testNodeLatency(aux)
+      } catch {
+        result.error = true
+      }
+      result.measured = Date.now()
+      if (current(aux)) IPv6Map.value[now] = Number(result.delay) > NOT_CONNECTED
+    })()
+    pendingIPv6.set(key, task)
+    ownedIPv6.set(key, { task, probe: aux, before: previous, result })
     return task
   }
 
@@ -285,6 +299,15 @@ const runBatch = async (
   if (!owns()) return verdicts
   // Avoid two simultaneous snapshots superseding one another.
   const refreshed = await (refreshQueue = refreshQueue.then(() => refreshHealth(owns)))
+  for (const [key, entry] of ownedIPv6) {
+    if (pendingIPv6.get(key) !== entry.task) continue
+    pendingIPv6.delete(key)
+    if (!refreshed || !current(entry.probe) || !entry.result.measured) continue
+    const sample = healthSnapshot(entry.probe)
+    const verdict = classifyNewProbe(entry.before, sample)
+    if (verdict === 'failed' || (verdict === 'passed' && sample.latency === entry.result.delay))
+      ipv6Cache.remember(key, sample, entry.result.measured)
+  }
   for (const probe of probes) {
     const key = probeKey(probe)
     const result = results.get(key)
