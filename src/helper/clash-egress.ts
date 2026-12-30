@@ -125,3 +125,49 @@ export const captureClashEgress = (
 
 export const observedClashEgress = (flow: ObservedFlow, nodes: Record<string, EgressNode>) =>
   flow[observation] ?? observe(flow, nodes)
+
+// The caller supplies deduplicated sessions for one client and domain.
+// Compare only captured exits, never reclassify an old chain using today's nodes.
+export const exitHistory = <T extends ObservedFlow>(sessions: readonly { connection: T }[]) => {
+  const samples = sessions
+    .flatMap(({ connection }) => {
+      const raw = connection.start
+      const time = typeof raw === 'number' ? raw : typeof raw === 'string' ? Date.parse(raw) : NaN
+      if (!Number.isFinite(time) || time <= 0 || time > 8.64e15) return []
+      const exit = connection[observation]?.exit ?? { kind: 'unknown' as const }
+      const key =
+        exit.kind === 'unknown'
+          ? ''
+          : JSON.stringify([exit.kind, exit.name, exit.kind === 'proxy' ? exit.provider : ''])
+      return [{ connection, exit, key, time }]
+    })
+    .sort((a, b) => b.time - a.time || a.key.localeCompare(b.key))
+  const rows: ((typeof samples)[number] & {
+    count: number
+    oldest: number
+    ambiguous: boolean
+    changed: boolean
+  })[] = []
+  for (let i = 0; i < samples.length;) {
+    let end = i + 1
+    while (end < samples.length && samples[end].time === samples[i].time) end++
+    const ambiguous = samples[i].key !== samples[end - 1].key
+    for (; i < end; i++) {
+      const sample = samples[i]
+      const newer = rows.at(-1)
+      if (
+        newer &&
+        newer.key === sample.key &&
+        (newer.time === sample.time || (!ambiguous && !newer.ambiguous && sample.key))
+      ) {
+        newer.count++
+        newer.oldest = sample.time
+        continue
+      }
+      if (rows.length === 12) return rows
+      if (newer && !newer.ambiguous && !ambiguous && newer.key && sample.key) newer.changed = true
+      rows.push({ ...sample, count: 1, oldest: sample.time, ambiguous, changed: false })
+    }
+  }
+  return rows
+}

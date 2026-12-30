@@ -39,6 +39,11 @@ const ru: LANG_MESSAGE = {
   deviceSessions: 'Сессии',
   deviceDomains: 'Домены',
   deviceRoutes: 'Маршруты',
+  exitHistory: 'История выходов',
+  exitHistoryHint:
+    'До 12 серий по времени начала выбранных сессий, новые сверху. Соединения могут пересекаться. Нажмите, чтобы открыть последнюю сессию серии.',
+  exitSimultaneous: 'Одновременно',
+  exitChanged: 'Другой выход',
   deviceFindIP: 'IP, имя или метка',
   deviceFindDomain: 'Домен, IP, узел, правило',
   devicesResume: 'Возобновить',

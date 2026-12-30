@@ -35,6 +35,11 @@ const en = {
   deviceSessions: 'Sessions',
   deviceDomains: 'Domains',
   deviceRoutes: 'Routes',
+  exitHistory: 'Exit history',
+  exitHistoryHint:
+    'Up to 12 runs by session start, newest first. Sessions may overlap. Select a run to inspect its latest session.',
+  exitSimultaneous: 'Simultaneous',
+  exitChanged: 'Different exit',
   deviceFindIP: 'IP or label',
   deviceFindDomain: 'Domain, IP, rule or node',
   devicesResume: 'Resume',

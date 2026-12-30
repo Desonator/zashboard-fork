@@ -5,6 +5,7 @@ import {
 } from '../src/helper/clash-connection-route.ts'
 import {
   captureClashEgress,
+  exitHistory,
   inspectClashEgress,
   observedClashEgress,
 } from '../src/helper/clash-egress.ts'
@@ -172,3 +173,50 @@ for (const chain of [
 console.log(
   'Inspector: reported leaf, provider, ambiguous egress and five latest same-client domain routes',
 )
+
+const flow = (start, name, provider = 'Example', group = 'Auto') => {
+  const connection = { start, id: String(start) + name, chains: [name, group] }
+  captureClashEgress(connection, { ...nodes, Proxy: { type: 'Vless', 'provider-name': provider } })
+  return { connection }
+}
+const sequence = [
+  flow(2000, 'Proxy'),
+  flow(1000, 'Proxy', 'Example', 'Other'),
+  flow(3000, 'Free'),
+  flow(4000, 'Proxy'),
+  flow(5000, 'Proxy', 'Other'),
+  flow('invalid', 'Proxy'),
+]
+const history = exitHistory(sequence)
+assert.deepEqual(
+  history.map((row) => [row.exit.name, row.count, row.changed]),
+  [
+    ['Proxy', 1, true],
+    ['Proxy', 1, true],
+    ['Free', 1, true],
+    ['Proxy', 2, false],
+  ],
+)
+assert.equal(history[0].exit.provider, 'Other')
+assert.equal(history.at(-1).connection.start, 2000)
+assert.equal(history.at(-1).oldest, 1000)
+assert.equal(sequence[0].connection.start, 2000)
+const ties = exitHistory([
+  flow(1000, 'Free'),
+  flow(2000, 'Proxy'),
+  flow(2000, 'Free'),
+  flow(3000, 'Proxy'),
+])
+assert.equal(ties.filter((r) => r.ambiguous).length, 2)
+assert.ok(ties.every((r) => !r.changed))
+assert.ok(
+  exitHistory([flow(1000, 'Free'), flow(2000, 'missing'), flow(3000, 'Proxy')]).every(
+    (r) => !r.changed,
+  ),
+)
+assert.equal(
+  exitHistory(Array.from({ length: 20 }, (_, i) => flow(1000 + i, i % 2 ? 'Free' : 'Proxy')))
+    .length,
+  12,
+)
+console.log('Exit history: returns, same-time exits, provider changes, unknown and bounded rows')

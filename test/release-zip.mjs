@@ -56,6 +56,7 @@ try {
     'connection-route.mjs',
     'devices-ui.mjs',
     'device-navigation.mjs',
+    'exit-history.mjs',
     'mobile-navigation.mjs',
     'network-summary.mjs',
     'browser-checks.mjs',

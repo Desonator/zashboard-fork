@@ -225,6 +225,12 @@
         >
           ← {{ focus.label || t('unknown') }} · {{ count }} ×
         </button>
+        <DomainExitHistory
+          v-if="
+            activeBackend?.type === 'clash' && view === 'domains' && focus?.key && focus.key !== '-'
+          "
+          :sessions="sessions"
+        />
         <div
           v-if="grouped"
           class="divide-base-content/10 mt-2 divide-y"
@@ -322,6 +328,7 @@ import {
   connectionAccessor,
   isPaused,
 } from '@/assembly/connections'
+import DomainExitHistory from '@/components/connections/DomainExitHistory.vue'
 import ConnectionDetails from '@/components/connections/ConnectionDetails.vue'
 import SparklineChart from '@/components/charts/SparklineChart.vue'
 import type { CartesianChartPoint } from '@/components/charts/chart-types'
