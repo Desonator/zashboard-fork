@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.30.40](https://github.com/Desonator/zashboard-fork/compare/v3.30.39...v3.30.40) (2026-12-30)
+
+* Show latency from the selected or observed proxy in nested groups and share manual checks across matching nodes.
+* Keep the five latest attempts in latency tooltips and the full history in the details view.
+* Move Devices next to Connections and compact session, domain and route rows on desktop and mobile.
+* Remove the 2D/3D globe, Three.js and the city database download. Keep connection topology and clarify browser storage for country and ASN databases.
+
 ## [3.30.39](https://github.com/Desonator/zashboard-fork/compare/v3.30.38...v3.30.39) (2026-12-30)
 
 * Restore manual dashboard updates and opt-in automatic updates for each controller profile.

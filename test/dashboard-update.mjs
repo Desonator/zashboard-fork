@@ -12,6 +12,10 @@ for (const tag of ['v3.30.38', 'v3.30.9', 'v2.99.99', 'v3.31.0-rc1', 'invalid', 
 for (const tag of ['v3.30.100', 'v3.31.0', 'v4.0.0'])
   assert.equal(newerDashboardTag(tag, '3.30.38'), true)
 
+assert.equal(newerDashboardTag('v3.30.40', '3.30.39'), true)
+assert.equal(newerDashboardTag('v3.30.40', '3.30.40'), false)
+assert.equal(newerDashboardTag('v3.30.39', '3.30.40'), false)
+
 const calls = []
 let version
 let fail = true
