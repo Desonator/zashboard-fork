@@ -48,13 +48,17 @@ function checkServerText() {
   const range = document.createRange()
   const node = label.firstChild
   const offset = node.textContent.indexOf('UDP')
-  if (offset < 0) return false
+  if (offset < 0) return ['UDP missing']
   range.setStart(node, offset)
   range.setEnd(node, offset + 3)
-  return (
-    context.measureText(input.placeholder).width <= available + 1 &&
-    range.getClientRects().length === 1
-  )
+  const errors = []
+  const measured = context.measureText(input.placeholder).width
+  if (!input.placeholder || measured > available + 1)
+    errors.push(`placeholder ${measured}px in ${available}px, ${style.font}`)
+  if (!input.title || input.title !== input.getAttribute('aria-label'))
+    errors.push('missing search field hints')
+  if (range.getClientRects().length !== 1) errors.push('UDP wraps')
+  return errors
 }
 
 const payload = 'cdn.' + 'longdomain'.repeat(9) + '.example'
@@ -115,10 +119,13 @@ try {
         null,
       )
       await p.evaluate('document.fonts.ready.then(()=>true)')
-      assert.ok(
-        await p.evaluate(`(${checkServerText})()`),
-        width + ' server metadata or placeholder',
-      )
+      assert.deepEqual(await p.evaluate(`(${checkServerText})()`), [], width + ' server catalog')
+      if (width === 320) {
+        await p.evaluate(
+          `document.querySelector('[data-testid=server-catalog] input').style.fontFamily='monospace'`,
+        )
+        assert.deepEqual(await p.evaluate(`(${checkServerText})()`), [], 'wide search font')
+      }
       await inspect('overview', "!!document.querySelector('.earth-globe-card button')", [
         '.earth-globe-card',
         '.earth-globe-card button',

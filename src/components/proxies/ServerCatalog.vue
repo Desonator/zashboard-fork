@@ -9,7 +9,8 @@
         v-model="search"
         type="search"
         class="input input-sm order-last min-w-0 flex-1 basis-full sm:order-none sm:basis-80"
-        :placeholder="t('catalogHintSearch')"
+        :placeholder="t('search')"
+        :title="t('catalogHintSearch')"
         :aria-label="t('catalogHintSearch')"
       />
       <select
