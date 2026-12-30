@@ -33,6 +33,7 @@ try {
  window.fetch=(url,options)=>{
  if(!/^https:\\/\\/(myip.ipip.net|api.ip.sb|ipwho.is|api.ipapi.is)/.test(String(url)))return original(url,options)
  ips.push(String(url))
+ if(window.validIP)return Promise.resolve(Response.json(url.includes('myip.ipip.net')?{ret:'ok',data:{ip:'203.0.113.70',location:[]}}:{ip:'203.0.113.71',organization:${auto ? "'ISP 203.0.113.71'" : "''"} }))
  return new Promise((_,reject)=>options?.signal?.addEventListener('abort',()=>{window.aborts=(window.aborts||0)+1;reject(new Error('aborted'))}))
  }
  location.hash='/overview'
@@ -60,6 +61,17 @@ try {
       ),
       0,
     )
+    await p.evaluate('window.validIP=true')
+    await click('browser-ip')
+    const card = "document.querySelector('.network-card').innerText"
+    await until(card + ".split('***.***.***.***').length>=3")
+    assert.doesNotMatch(await p.evaluate(card), /203\.0\.113\./)
+    const toggle =
+      "document.querySelector('[data-testid=browser-ip]').previousElementSibling.click()"
+    await p.evaluate(toggle)
+    await until(card + ".includes('203.0.113.71')")
+    await p.evaluate(toggle)
+    assert.doesNotMatch(await p.evaluate(card), /203\.0\.113\./)
     await p.evaluate('window.hang=true')
     await click('browser-latency')
     await p.evaluate("location.hash='/settings?section=overviewSettings'")

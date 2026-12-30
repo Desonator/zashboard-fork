@@ -161,17 +161,20 @@ const displayLabel = (info: IPInfo, api: IP_INFO_API) => {
     return distinct([info.country, info.region, info.city, info.organization]).join(' ')
   }
 
-  return distinct([info.country, info.organization]).join(' ') || info.ip
+  return distinct([info.country, info.organization]).join(' ') || api
 }
 
 const successResult = (info: IPInfo, api: IP_INFO_API): IPCheckResult => {
   const label = displayLabel(info, api)
-  const privateLabel = api === IP_INFO_API.IPIP ? `${info.country || '**'} ** ** **` : label
+  const masked = maskIP(info.ip)
+  const privateLabel = (
+    api === IP_INFO_API.IPIP ? `${info.country || '**'} ** ** **` : label
+  ).replaceAll(info.ip, masked)
 
   return {
     api,
     ipWithPrivacy: [label, info.ip],
-    ip: [privateLabel, maskIP(info.ip)],
+    ip: [privateLabel, masked],
     info,
   }
 }
