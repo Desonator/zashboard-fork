@@ -77,7 +77,6 @@ export const isAsclashManaged = computed(() => activeBackend.value?.type === 'cl
 const asclashManagedOperations = new Set<Cap>([
   'coreUpgrade',
   'coreRestart',
-  'dashboardUpgrade',
   'reloadConfigs',
   'updateGeoDatabase',
   'syncSettings',
@@ -98,7 +97,7 @@ const clashCaps = computed<Caps>(() => {
   return {
     coreUpgrade: mihomoOrForkCore,
     coreRestart: mihomoOrForkCore,
-    dashboardUpgrade: mihomoOrForkCore,
+    dashboardUpgrade: mihomo,
     reloadConfigs: mihomoOrForkCore,
     updateGeoDatabase: mihomoOrForkCore,
     syncSettings: mihomoOrForkCore,

@@ -5,32 +5,78 @@
       <SettingItem
         v-if="showDashboardUpgrade"
         :setting-key="k.actions"
+        class="flex-wrap"
         :anchor-key="`${k.actions}.upgradeDashboard`"
       >
-        <div class="setting-item-label">{{ $t('upgradeDashboard') }}</div>
-        <button
-          :class="twMerge('btn btn-sm', isUIUpgrading ? 'animate-pulse' : '')"
-          @click="handlerClickUpgradeUI"
+        <div class="setting-item-label basis-64 wrap-anywhere">
+          {{ $t('upgradeDashboard') }}
+          <span
+            class="setting-item-summary"
+            data-testid="dashboard-version"
+          >
+            {{
+              $t('dashboardVersions', {
+                current: zashboardVersion,
+                latest: checkingUI ? $t('checking') : dashboardTag || $t('unknown'),
+              })
+            }}
+          </span>
+          <span class="setting-item-summary">{{ $t('dashboardSourceHint') }}</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            class="btn btn-sm"
+            data-testid="dashboard-check"
+            :aria-label="$t('dashboardCheck')"
+            :title="$t('dashboardCheck')"
+            :disabled="checkingUI || isUIUpgrading || !dashboardConnected"
+            @click="checkUIUpdate(true)"
+          >
+            <ArrowPathIcon
+              class="size-4"
+              :class="checkingUI && 'animate-spin'"
+            />
+            {{ $t('dashboardCheckAction') }}
+          </button>
+          <button
+            class="btn btn-sm btn-primary"
+            data-testid="dashboard-install"
+            :title="$t('upgradeDashboard')"
+            :aria-label="$t('upgradeDashboard')"
+            :disabled="isUIUpgrading || !dashboardConnected"
+            @click="installDashboard"
+          >
+            <ArrowUpCircleIcon
+              class="size-4"
+              :class="isUIUpgrading && 'animate-pulse'"
+            />
+            {{ $t('dashboardInstallAction') }}
+          </button>
+        </div>
+      </SettingItem>
+      <SettingItem
+        v-if="showDashboardUpgrade"
+        :setting-key="k.autoUpgradeDashboard"
+      >
+        <label
+          for="dashboard-auto"
+          class="setting-item-label"
+          >{{ $t('autoUpgradeDashboard')
+          }}<span class="setting-item-summary">{{ $t('dashboardAutoHint') }}</span></label
         >
-          <ArrowUpCircleIcon class="h-4 w-4" />
-        </button>
+        <input
+          id="dashboard-auto"
+          data-testid="dashboard-auto"
+          v-model="autoUpgradeDashboard"
+          class="toggle"
+          type="checkbox"
+        />
       </SettingItem>
       <SettingItem :setting-key="k.actions">
         <div class="setting-item-label">{{ $t('dashboardSettings') }}</div>
         <DashboardSettings icon-only />
       </SettingItem>
       <LanguageSelect />
-      <SettingItem
-        v-if="showDashboardUpgrade"
-        :setting-key="k.autoUpgradeDashboard"
-      >
-        <div class="setting-item-label">{{ $t('autoUpgradeDashboard') }}</div>
-        <input
-          v-model="autoUpgradeDashboard"
-          class="toggle"
-          type="checkbox"
-        />
-      </SettingItem>
     </div>
   </template>
 
@@ -197,7 +243,16 @@
 
 <script setup lang="ts">
 import { can, showDisplayAllFeatures } from '@/assembly/backend'
-import { upgradeUI } from '@/assembly/version'
+import { zashboardVersion } from '@/assembly/version'
+import {
+  autoUpgradeDashboard,
+  dashboardConnected,
+  dashboardTag,
+  checkingUI,
+  isUIUpgrading,
+  checkUIUpdate,
+  installDashboard,
+} from '@/assembly/dashboard-update'
 import DashboardSettings from '@/components/common/DashboardSettings.vue'
 import SelectInput from '@/components/common/SelectInput.vue'
 import TextInput from '@/components/common/TextInput.vue'
@@ -207,15 +262,11 @@ import SettingItem from '@/components/settings/SettingItem.vue'
 import { useIsSettingVisible } from '@/composables/use-setting-visibility'
 import { GENERAL_ITEM_KEYS } from '@/config/settings-items'
 import { IP_INFO_API } from '@/constant'
-import { handlerUpgradeSuccess } from '@/helper'
-import { notifyActionPending } from '@/helper/notification'
-import { notifyRequestError } from '@/helper/request-error'
 import { useTooltip } from '@/composables/use-tooltip'
 import { isMiddleScreen } from '@/helper/utils'
 import {
   autoDisconnectIdleUDP,
   autoDisconnectIdleUDPTime,
-  autoUpgradeDashboard,
   disablePullToRefresh,
   displayAllFeatures,
   geoipASNDatabaseURL,
@@ -225,9 +276,8 @@ import {
   swipeInPages,
   swipeInTabs,
 } from '@/store/settings'
-import { ArrowUpCircleIcon, QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
-import { twMerge } from 'tailwind-merge'
-import { computed, ref } from 'vue'
+import { ArrowPathIcon, ArrowUpCircleIcon, QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
+import { computed } from 'vue'
 
 const { showTip } = useTooltip()
 const k = GENERAL_ITEM_KEYS
@@ -273,20 +323,4 @@ const hasVisibleInteractionItems = computed(
 )
 
 const showDashboardUpgrade = computed(() => can('dashboardUpgrade'))
-
-const isUIUpgrading = ref(false)
-const handlerClickUpgradeUI = async () => {
-  if (isUIUpgrading.value) return
-  isUIUpgrading.value = true
-  const notifyKey = notifyActionPending('upgradeDashboard')
-  try {
-    await upgradeUI()
-    handlerUpgradeSuccess(notifyKey)
-    setTimeout(() => window.location.reload(), 1000)
-  } catch (error) {
-    notifyRequestError(error, notifyKey)
-  } finally {
-    isUIUpgrading.value = false
-  }
-}
 </script>

@@ -108,7 +108,14 @@ const en = {
   runtimeReported: 'Reported',
   runtimeWeights: 'Smart weights',
   asclashManaged: 'Managed by ASClash',
-  asclashManagedTip: 'Use LuCI to manage the configuration, core and panel.',
+  asclashManagedTip: 'Use LuCI to manage the configuration and core.',
+  dashboardCheckAction: 'Check',
+  dashboardInstallAction: 'Update',
+  dashboardVersions: 'Installed {current} · GitHub {latest}',
+  dashboardCheck: 'Check version on GitHub',
+  dashboardSourceHint:
+    'Releases are checked on GitHub. The core downloads the archive. Make sure external-ui-url points to Desonator/zashboard-fork.',
+  dashboardAutoHint: 'This profile only. Checks on connection and hourly while the tab is visible.',
   backendManagementChoice: 'How is this controller managed?',
   backendManagementChoiceHint:
     'This dashboard and the controller share the same address. Choose how you manage this controller before using its controls. This choice applies only to this profile.',

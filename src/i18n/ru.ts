@@ -112,7 +112,15 @@ const ru: LANG_MESSAGE = {
   runtimeReported: 'Есть данные',
   runtimeWeights: 'Веса Smart',
   asclashManaged: 'Управляется ASClash',
-  asclashManagedTip: 'Конфигурация, ядро и обновление панели управляются в LuCI.',
+  asclashManagedTip: 'Конфигурацией и ядром управляет ASClash в LuCI.',
+  dashboardCheckAction: 'Проверить',
+  dashboardInstallAction: 'Обновить',
+  dashboardVersions: 'Установлено {current} · GitHub {latest}',
+  dashboardCheck: 'Проверить версию на GitHub',
+  dashboardSourceHint:
+    'Архив скачивает ядро. Проверьте, что external-ui-url указывает на Desonator/zashboard-fork.',
+  dashboardAutoHint:
+    'Только для этого профиля. Проверка при подключении и каждый час, пока вкладка активна.',
   backendManagementChoice: 'Как управляется это ядро?',
   backendManagementChoiceHint:
     'Панель и контроллер доступны по одному адресу. Выбери способ управления до использования панели. Выбор действует только для этого профиля.',

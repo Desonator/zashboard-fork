@@ -1,6 +1,7 @@
 import type { ProbeResult } from '@/helper/connectivity'
 import { trackChannel, type ClashChannel } from '@/helper/stream-diagnostics'
 import { getUrlFromBackend } from '@/helper/utils'
+import { backendLinkEpoch } from '@/store/backend-link'
 import { activeBackend } from '@/store/setup'
 import type {
   Backend,
@@ -299,7 +300,11 @@ export const restartCoreAPI = () => {
 }
 
 export const upgradeUIAPI = () => {
-  return axios.post('/upgrade/ui')
+  return axios.post('/upgrade/ui', undefined, {
+    dashboardBackendUuid: activeBackend.value?.uuid,
+    dashboardLinkEpoch: backendLinkEpoch,
+    timeout: 120000,
+  })
 }
 
 export const getStorageAPI = () => {

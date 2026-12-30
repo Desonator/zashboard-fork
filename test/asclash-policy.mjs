@@ -15,7 +15,13 @@ for (const [method, path] of [
   ['DELETE', '/storage/zashboard'],
   ['PUT', '/configs?reload=true'],
   ['POST', '/restart'],
-  ['POST', '/upgrade/ui'],
+  ['POST', '/upgrade/ui/'],
+  ['POST', '/upgrade/ui?url=other'],
+  ['POST', '/upgrade/ui/..'],
+  ['POST', '/upgrade/geo'],
+  ['POST', '/upgrade'],
+  ['POST', 'https://controller.example/upgrade/ui'],
+  ['PUT', '/upgrade/ui'],
   ['POST', '/upgrade?channel=alpha'],
   ['POST', '/configs/geo'],
   ['PUT', '/providers/proxies/provider'],
@@ -28,6 +34,7 @@ for (const [method, path] of [
 }
 
 for (const [method, path] of [
+  ['POST', '/upgrade/ui'],
   ['GET', '/configs'],
   ['GET', '/providers/proxies'],
   ['GET', '/providers/rules'],
@@ -43,4 +50,6 @@ for (const [method, path] of [
   assert.equal(isAsclashOwnedRequest(method, path), false, method + ' ' + path)
 }
 
-console.log('ASClash policy: maintenance is blocked, runtime operations remain available')
+console.log(
+  'ASClash policy: core and config writes blocked, dashboard update allowed, runtime operations remain available',
+)

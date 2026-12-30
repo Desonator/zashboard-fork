@@ -34,7 +34,8 @@
 </template>
 
 <script setup lang="ts">
-import { isUIUpdateAvailable, zashboardVersion } from '@/assembly/version'
+import { isUIUpdateAvailable } from '@/assembly/dashboard-update'
+import { zashboardVersion } from '@/assembly/version'
 import { ZASHBOARD_REPOSITORY_URL } from '@/constant'
 import GeneralSettings from './GeneralSettings.vue'
 import StyleSettings from './StyleSettings.vue'

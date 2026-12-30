@@ -6,11 +6,15 @@ interface CacheEntry<T> {
   data: T
 }
 
-export const fetchWithLocalCache = async <T>(url: string, version: string): Promise<T> => {
+export const fetchWithLocalCache = async <T>(
+  url: string,
+  version: string,
+  refresh = false,
+): Promise<T> => {
   const cacheKey = 'cache/' + url
   const cacheRaw = localStorage.getItem(cacheKey)
 
-  if (cacheRaw) {
+  if (!refresh && cacheRaw) {
     try {
       const cache: CacheEntry<T> = JSON.parse(cacheRaw)
       const now = Date.now()
@@ -25,7 +29,10 @@ export const fetchWithLocalCache = async <T>(url: string, version: string): Prom
     }
   }
 
-  const response = await fetch(url)
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(12000),
+    cache: refresh ? 'no-store' : 'default',
+  })
   if (!response.ok) {
     throw new Error(`Fetch failed: ${response.status} ${response.statusText}`)
   }

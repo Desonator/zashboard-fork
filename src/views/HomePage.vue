@@ -68,7 +68,7 @@ import { isBackendAvailable } from '@/assembly/probe'
 import { startBackendSession } from '@/assembly/session'
 import SideBar from '@/components/sidebar/SideBar.vue'
 import { dockTop } from '@/helper/padding-views'
-import { checkUIUpdate } from '@/assembly/version'
+import { useDashboardUpdates } from '@/assembly/dashboard-update'
 import { pageTransitionMode, pageTransitionName } from '@/helper/page-transition'
 import { useSwipeRouter } from '@/composables/use-swipe-router'
 import MobileNavigation from '@/components/sidebar/MobileNavigation.vue'
@@ -136,7 +136,7 @@ watch(documentVisible, () => {
   fetchProxies()
 })
 
-checkUIUpdate()
+useDashboardUpdates()
 </script>
 
 <style>

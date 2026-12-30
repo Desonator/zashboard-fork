@@ -108,7 +108,14 @@ const zhTW: LANG_MESSAGE = {
   runtimeReported: '有資料',
   runtimeWeights: 'Smart 權重',
   asclashManaged: '由 ASClash 管理',
-  asclashManagedTip: '在 LuCI 中管理設定、核心和面板。',
+  asclashManagedTip: '在 LuCI 中管理設定和核心。',
+  dashboardCheckAction: '檢查',
+  dashboardInstallAction: '更新',
+  dashboardVersions: '已安裝 {current} · GitHub {latest}',
+  dashboardCheck: '檢查 GitHub 版本',
+  dashboardSourceHint:
+    '在 GitHub 檢查版本。壓縮檔由核心下載。請確認 external-ui-url 指向 Desonator/zashboard-fork。',
+  dashboardAutoHint: '僅目前設定。連線時檢查，分頁可見時每小時檢查一次。',
   backendManagementChoice: '此控制器使用哪種管理方式？',
   backendManagementChoiceHint:
     '面板和控制器使用相同位址。請在使用控制功能之前選擇管理方式，此選擇僅適用於目前設定。',

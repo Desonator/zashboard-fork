@@ -1,20 +1,17 @@
 import DaeLogo from '@/assets/images/dae.jpg'
 import HonkLogo from '@/assets/images/honk.svg'
 import MetacubexLogo from '@/assets/images/metacubex.jpg'
-import { MIHOMO, MIHOMO_CHANNEL, ZASHBOARD_LATEST_RELEASE_API } from '@/constant'
-import { fetchWithLocalCache } from '@/helper/cache'
+import { MIHOMO, MIHOMO_CHANNEL } from '@/constant'
 import { getRequestErrorMessage } from '@/helper/request-error'
-import { autoUpgradeDashboard } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import type { Backend } from '@/types'
 import { computed, nextTick, ref } from 'vue'
-import { can, core, Core, resetCore } from './backend'
+import { core, Core, resetCore } from './backend'
 import { fetchCapabilities, resetCapabilities } from './capabilities'
 import { driver } from './driver'
 
 export const version = ref()
 export const isCoreUpdateAvailable = ref(false)
-export const isUIUpdateAvailable = ref(false)
 export const zashboardVersion = ref(__APP_VERSION__)
 
 export type BackendProbe = {
@@ -160,21 +157,4 @@ export const probeActiveBackend = () => {
   resetBackendProbe()
   probe = backend ? probeBackendVersion(backend).catch(() => {}) : Promise.resolve()
   return probe
-}
-
-export const checkUIUpdate = async () => {
-  try {
-    const { tag_name } = await fetchWithLocalCache<{ tag_name: string }>(
-      ZASHBOARD_LATEST_RELEASE_API,
-      zashboardVersion.value,
-    )
-
-    isUIUpdateAvailable.value = Boolean(tag_name && tag_name !== `v${zashboardVersion.value}`)
-
-    if (isUIUpdateAvailable.value && autoUpgradeDashboard.value && can('dashboardUpgrade')) {
-      upgradeUI().catch(() => {})
-    }
-  } catch {
-    isUIUpdateAvailable.value = false
-  }
 }

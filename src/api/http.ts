@@ -31,6 +31,17 @@ axios.interceptors.request.use(async (config) => {
     throw new CanceledError('Controller rejected this profile’s credentials')
   }
 
+  if (
+    config.url === '/upgrade/ui' &&
+    (backend?.type !== 'clash' ||
+      config.dashboardBackendUuid !== backend.uuid ||
+      config.dashboardLinkEpoch !== backendLinkEpoch ||
+      config.params != null ||
+      config.data != null)
+  ) {
+    throw new CanceledError('Invalid dashboard update request or session changed')
+  }
+
   if (config.daeReauth && !matchesBackend(config, backend)) {
     throw new CanceledError('Backend changed before retry')
   }

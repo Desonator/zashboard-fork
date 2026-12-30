@@ -2,6 +2,7 @@
 export const isAsclashOwnedRequest = (method = 'get', url = '') => {
   const verb = method.toLowerCase()
   if (['get', 'head', 'options'].includes(verb)) return false
+  if (verb === 'post' && url === '/upgrade/ui') return false
   if (verb === 'delete' && /^\/connections(?:\/(?:smart\/)?[\w-]+)?$/.test(url)) return false
   if (verb !== 'put' && verb !== 'delete') return true
   // Group names are encoded with encodeURIComponent, including embedded slashes.
