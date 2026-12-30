@@ -21,7 +21,7 @@ const other = await createMockServer({ groups: 1, nodes: 1, connections: 1 })
 other.activeConnections[0].metadata.sourceIP = '10.10.0.6'
 const [direct, proxy, ipv6, local] = mock.activeConnections
 direct.chains = ['DIRECT']
-proxy.chains = [proxy.chains[0], 'Group-000']
+proxy.chains = [proxy.chains[0], 'Group-000-' + 'long-route'.repeat(20)]
 ipv6.metadata.sourceIP = '2001:db8::12'
 local.metadata.sourceIP = '127.0.0.1'
 const port = await findFreePort()
@@ -46,6 +46,25 @@ try {
       page.evaluate(
         `(()=>{const input=document.querySelector('[data-testid=devices-page] input');input.value='${value}';input.dispatchEvent(new Event('input',{bubbles:true}))})()`,
       )
+    const checkRows = async (kind) => {
+      const metrics =
+        await page.evaluate(`[...document.querySelectorAll('[data-testid=device-${kind}]')].map(row => ({
+        height: row.offsetHeight,
+        fits: row.scrollWidth <= row.clientWidth && row.getBoundingClientRect().right <= innerWidth,
+        text: row.innerText,
+      }))`)
+      assert.ok(metrics.length)
+      console.log(
+        width,
+        kind,
+        'row heights',
+        metrics.map((row) => row.height),
+      )
+      for (const row of metrics) {
+        assert.ok(row.fits && row.height <= (width === 360 ? 80 : 56), JSON.stringify(row))
+        assert.match(row.text, /↓[\s\S]+↑/)
+      }
+    }
     const cards = "document.querySelectorAll('[data-testid=device-card]')"
     const client = '[data-ip="192.168.1.2"]'
     try {
@@ -113,6 +132,13 @@ try {
         "document.querySelectorAll('[data-testid=device-history] canvas,[data-testid=device-history] svg').length>=2",
         'device rate charts absent',
       )
+      await checkRows('connection')
+      assert.ok(
+        await page.evaluate(
+          "!!document.querySelector('[data-testid=device-connection] [title*=long-route]')",
+        ),
+        'full route should remain available',
+      )
       mock.activeConnections.splice(0, 1)
       await until(
         "document.querySelector('[data-testid=device-counts]')?.innerText.match(/(Closed|Закрытые) · 1/)?.length>0",
@@ -123,6 +149,7 @@ try {
         "document.querySelectorAll('[data-testid=device-group]').length===2",
         'domain groups missing',
       )
+      await checkRows('group')
       await page.evaluate(
         "[...document.querySelectorAll('[data-testid=device-group]')].find(el=>el.innerText.includes('example-1.com')).click()",
       )
@@ -136,6 +163,7 @@ try {
         "document.querySelectorAll('[data-testid=device-group]').length===2",
         'route groups missing',
       )
+      await checkRows('group')
       await page.evaluate(
         "[...document.querySelectorAll('[data-testid=device-group]')].find(el=>el.innerText.includes('DIRECT')).click()",
       )

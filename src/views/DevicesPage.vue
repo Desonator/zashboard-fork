@@ -189,7 +189,7 @@
       <div
         v-if="selected"
         ref="details"
-        class="mt-3 scroll-mt-32"
+        class="device-details mt-3 scroll-mt-32"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="join">
@@ -233,19 +233,21 @@
         />
         <div
           v-if="grouped"
-          class="divide-base-content/10 mt-2 divide-y"
+          class="divide-base-content/10 border-base-content/10 mt-2 divide-y overflow-hidden rounded-lg border"
         >
           <button
             v-for="group in groupRows"
             :key="group.key"
-            class="hover:bg-base-200 flex w-full flex-col gap-1 rounded-lg px-2 py-3 text-left text-sm"
+            class="device-row hover:bg-base-100 focus-visible:outline-primary grid w-full items-center gap-x-3 gap-y-0.5 px-3 py-2 text-left text-xs tabular-nums focus-visible:-outline-offset-2"
             data-testid="device-group"
             @click="inspect(group.key, group.label)"
           >
-            <span class="text-primary font-medium break-all">{{
-              group.label || t('unknown')
-            }}</span>
-            <span class="text-base-content/70 flex flex-wrap gap-x-3 text-xs tabular-nums">
+            <span
+              class="text-primary truncate text-sm font-medium"
+              :title="group.label"
+              >{{ group.label || t('unknown') }}</span
+            >
+            <span class="text-base-content/75 flex flex-wrap justify-between gap-x-2">
               <span>{{ t('deviceSessions') }} · {{ group.sessions.length }}</span>
               <span>{{ t('activeConnections') }} · {{ group.active }}</span>
               <span
@@ -253,34 +255,51 @@
                 {{ group.alternatives.size }}</span
               >
             </span>
-            <span class="text-xs tabular-nums"
-              >↓ {{ prettyBytesHelper(group.download) }} ↑
-              {{ prettyBytesHelper(group.upload) }}</span
-            >
+            <span class="device-traffic">
+              <span>↓ {{ prettyBytesHelper(group.download) }}</span>
+              <span>↑ {{ prettyBytesHelper(group.upload) }}</span>
+            </span>
           </button>
         </div>
         <div
           v-else
-          class="divide-base-content/10 mt-2 divide-y"
+          class="divide-base-content/10 border-base-content/10 mt-2 divide-y overflow-hidden rounded-lg border"
         >
           <button
             v-for="{ connection, active } in rows"
             :key="connection.id"
             data-testid="device-connection"
-            class="hover:bg-base-200 flex w-full flex-col gap-1 rounded-lg px-2 py-3 text-left text-sm break-all"
+            class="device-row session-row hover:bg-base-100 focus-visible:outline-primary grid w-full items-center gap-x-3 gap-y-0.5 px-3 py-2 text-left text-xs tabular-nums focus-visible:-outline-offset-2"
             @click="handlerInfo(connection)"
           >
-            <span class="font-medium">{{
-              access.hostname(connection) || access.destination(connection) || t('unknown')
-            }}</span>
-            <span class="text-base-content/70 text-xs"
-              >{{ t(active ? 'activeConnections' : 'closedConnections') }} ·
-              {{ access.network(connection) }} · ↓
-              {{ prettyBytesHelper(access.download(connection)) }} ↑
-              {{ prettyBytesHelper(access.upload(connection)) }}</span
-            >
-            <span class="text-xs">{{ access.rule(connection) || t('unknown') }}</span>
-            <span class="text-primary text-xs">{{ path(connection) || t('unknown') }}</span>
+            <span class="grid min-w-0">
+              <span
+                class="truncate text-sm font-medium"
+                :title="access.hostname(connection) || access.destination(connection)"
+              >
+                {{ access.hostname(connection) || access.destination(connection) || t('unknown') }}
+              </span>
+              <span class="text-base-content/70 truncate">
+                {{ t(active ? 'activeConnections' : 'closedConnections') }} ·
+                {{ access.network(connection) }}
+              </span>
+            </span>
+            <span class="grid min-w-0">
+              <span
+                class="truncate"
+                :title="access.rule(connection)"
+                >{{ access.rule(connection) || t('unknown') }}</span
+              >
+              <span
+                class="text-primary truncate"
+                :title="path(connection)"
+                >{{ path(connection) || t('unknown') }}</span
+              >
+            </span>
+            <span class="device-traffic">
+              <span>↓ {{ prettyBytesHelper(access.download(connection)) }}</span>
+              <span>↑ {{ prettyBytesHelper(access.upload(connection)) }}</span>
+            </span>
           </button>
         </div>
       </div>
@@ -587,3 +606,39 @@ watch([activeBackend, live], () => {
   go(1)
 })
 </script>
+
+<style scoped>
+.device-details {
+  container-type: inline-size;
+}
+.device-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.device-traffic {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  white-space: nowrap;
+}
+@container (width < 44rem) {
+  .session-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .session-row > span:first-child {
+    display: contents;
+  }
+  .session-row .device-traffic {
+    grid-template-columns: auto;
+    gap: 0;
+    text-align: right;
+  }
+}
+@container (min-width: 44rem) {
+  .device-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 12rem;
+  }
+  .device-traffic {
+    text-align: right;
+  }
+}
+</style>
