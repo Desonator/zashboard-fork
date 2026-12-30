@@ -6,6 +6,7 @@ export type ProxyHealthSource = HealthRecord & {
 }
 
 export type ProxyHealth = {
+  sourceNode?: string
   url?: string
   history: ProbeHistory
   lastAttempt?: ProbeHistory[number]
@@ -50,6 +51,22 @@ export const readProxyHealth = (node?: ProxyHealthSource, url?: string): ProxyHe
     latency: passed ? lastAttempt!.delay : 0,
     state: !lastAttempt ? 'unknown' : passed ? 'passed' : 'failed',
   }
+}
+
+// Display only. Never use a different destination to confirm an active test.
+export const latestNodeHealth = (node: ProxyHealthSource, ipv6Url: string) => {
+  let latest = readProxyHealth(node)
+  for (const url of Object.keys(node.extra ?? {})) {
+    if (!url || url === ipv6Url) continue
+    const candidate = readProxyHealth(node, url)
+    if (!candidate.lastAttempt) continue
+    if (
+      !latest.lastAttempt ||
+      Date.parse(candidate.lastAttempt.time) > Date.parse(latest.lastAttempt.time)
+    )
+      latest = candidate
+  }
+  return latest
 }
 
 // Computed on demand for the open tooltip. The age of a measurement says

@@ -1,5 +1,5 @@
 import {
-  getProxyHealth,
+  getProxyEligibility,
   latencyMapOf,
   proxyMap,
   smartOrderMap,
@@ -37,7 +37,7 @@ export function useRenderProxyList(
     let available = 0
 
     for (const proxy of proxies.value) {
-      if (getProxyHealth(proxy, groupName, providerName).alive === true) {
+      if (getProxyEligibility(proxy, groupName, providerName) === true) {
         available++
       }
     }
@@ -53,7 +53,7 @@ const filterProxies = (proxies: string[], groupName: string | undefined, provide
 
   if (hideUnavailableProxies.value) {
     result = result.filter(
-      (name) => isProxyGroup(name) || getProxyHealth(name, groupName, providerName).alive !== false,
+      (name) => isProxyGroup(name) || getProxyEligibility(name, groupName, providerName) !== false,
     )
   }
 

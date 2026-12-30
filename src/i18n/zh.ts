@@ -199,6 +199,7 @@ const zh: LANG_MESSAGE = {
   probeAge: '上次测试 · {age}',
   probeInterval: '内核间隔 · {seconds} 秒',
   probeSuccessShare: '成功 · {passed}/{total} ({percent}%)',
+  probeSourceNode: '服务器测量：{node}',
   healthLastPassed: '最近一次测试通过',
   healthLastFailed: '最近一次测试失败',
   healthUnknown: '未知',

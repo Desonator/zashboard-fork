@@ -1,8 +1,8 @@
 import { can } from '@/assembly/backend'
-import { PROXY_TYPE, TEST_URL } from '@/constant'
+import { IPV6_TEST_URL, PROXY_TYPE, TEST_URL } from '@/constant'
 import { countSmartGroups } from '@/helper/clash-runtime'
 import { walkProxyChain } from '@/helper/proxy-chain'
-import { normalizeExpectedStatus, readProxyHealth } from '@/helper/proxy-health'
+import { latestNodeHealth, normalizeExpectedStatus, readProxyHealth } from '@/helper/proxy-health'
 import { independentLatencyTest } from '@/store/settings'
 import type { Proxy, ProxyProvider } from '@/types'
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
@@ -55,12 +55,34 @@ export const getProxyHealthForUrl = (proxyName: string, url?: string, providerNa
   return readProxyHealth(node, url)
 }
 
-export const getProxyHealth = (proxyName: string, groupName?: string, providerName?: string) => {
+const resolveHealth = (
+  proxyName: string,
+  groupName: string | undefined,
+  providerName: string | undefined,
+  followSelection: boolean,
+) => {
   if (independentLatencyTest && can('independentLatency') && (groupName || providerName)) {
+    const group = groupName ? proxyMap.value[groupName] : undefined
+    if (followSelection && group && !group.testUrl && !providerName) {
+      const selected = getNowProxyNodeName(proxyName)
+      const node = proxyMap.value[selected]
+      // Unresolved Smart choices, missing members and cyclic groups have no known endpoint.
+      if (node && !node.all && !node.now) {
+        const sample = latestNodeHealth(node, IPV6_TEST_URL)
+        if (sample.lastAttempt) return { ...sample, sourceNode: selected }
+      }
+    }
     return getProxyHealthForUrl(proxyName, getTestUrl(groupName, providerName), providerName)
   }
   return getProxyHealthForUrl(getNowProxyNodeName(proxyName), undefined, providerName)
 }
+
+export const getProxyHealth = (proxyName: string, groupName?: string, providerName?: string) =>
+  resolveHealth(proxyName, groupName, providerName, true)
+
+// The selected server's sample does not establish the group's own eligibility.
+export const getProxyEligibility = (proxyName: string, groupName?: string, providerName?: string) =>
+  resolveHealth(proxyName, groupName, providerName, false).alive
 
 // Build the map only for the visible group's/provider's members. This also
 // avoids retaining an unbounded computed cache for old profile URLs.

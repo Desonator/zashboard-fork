@@ -209,6 +209,7 @@ const ru: LANG_MESSAGE = {
   probeAge: 'Последний замер · {age}',
   probeInterval: 'Интервал ядра · {seconds} с',
   probeSuccessShare: 'Успешно · {passed} из {total} ({percent}%)',
+  probeSourceNode: 'Замер сервера: {node}',
   healthLastPassed: 'Последняя проверка успешна',
   healthLastFailed: 'Последняя проверка не пройдена',
   healthUnknown: 'Неизвестно',

@@ -426,6 +426,74 @@ try {
     false,
     'IPv6 leaked across providers',
   )
+  // AX6S: a selector without a test URL contains a fallback and its provider node.
+  delete mock.providers.twin
+  const [selector, fallback, smart, nested] = groups
+  const selected = mock.nodeNames[4]
+  const leaf = mock.proxies[selected]
+  Object.assign(leaf, { history: [{ time: now, delay: 65 }], extra: {}, alive: true })
+  delete mock.proxies[selected]
+  Object.assign(mock.proxies[selector], {
+    type: 'Selector',
+    testUrl: '',
+    now: fallback,
+    all: [fallback, selected, smart, nested],
+  })
+  Object.assign(mock.proxies[fallback], {
+    type: 'Fallback',
+    testUrl: goodURL,
+    now: selected,
+    all: [selected],
+    history: [],
+    extra: {},
+  })
+  Object.assign(mock.proxies[smart], {
+    type: 'Smart',
+    now: 'Smart - Select',
+    all: [selected],
+    history: [],
+    extra: {},
+  })
+  Object.assign(mock.proxies[nested], {
+    type: 'Selector',
+    now: fallback,
+    all: [fallback],
+    history: [],
+    extra: {},
+  })
+  const selectorStart = requests.length
+  await page.goto(assets.url + '?selector=1#/proxies')
+  const section = groupSelector(selector)
+  await until(() => page.evaluate(`!!document.querySelector('${section}')`), 'selector missing')
+  await click(section + ' .collapse-motion-header')
+  await until(async () => (await groupInfo(selector)).cards.length === 4, 'selector cards')
+  await until(
+    async () => (await groupInfo(selector)).cards.filter((c) => c.value === '65').length === 3,
+    'selected provider node not reflected in nested cards',
+    3500,
+  )
+  assert.equal((await groupInfo(selector)).cards.filter((c) => c.state === 'unknown').length, 1)
+  await click(section + ' [data-testid=probe-details-open]')
+  await until(
+    () =>
+      page.evaluate(
+        `document.querySelector('[data-testid=probe-details]')?.innerText.includes(${JSON.stringify(selected)})`,
+      ),
+    'missing sample source',
+  )
+  const next = mock.nodeNames[5]
+  Object.assign(mock.proxies[next], { history: [{ time: now, delay: 0 }], extra: {}, alive: false })
+  Object.assign(mock.proxies[fallback], { now: next, all: [selected, next] })
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await until(
+    () =>
+      page.evaluate(
+        `document.querySelector('[data-testid=probe-details]')?.innerText.includes(${JSON.stringify(next)})`,
+      ),
+    'stale selected server in details',
+  )
+  assert.equal((await groupInfo(selector)).cards.filter((c) => c.state === 'failed').length, 2)
+  assert.equal(probeRequests(selectorStart).length, 0)
 } finally {
   await page.close()
   browser.close()

@@ -200,6 +200,7 @@ const zhTW: LANG_MESSAGE = {
   probeAge: '上次測試 · {age}',
   probeInterval: '核心間隔 · {seconds} 秒',
   probeSuccessShare: '成功 · {passed}/{total} ({percent}%)',
+  probeSourceNode: '伺服器測量：{node}',
   healthLastPassed: '最近一次測試通過',
   healthLastFailed: '最近一次測試失敗',
   healthUnknown: '未知',

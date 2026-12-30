@@ -6,6 +6,7 @@ import {
 } from '../src/helper/probe-cache.ts'
 import {
   classifyNewProbe,
+  latestNodeHealth,
   normalizeExpectedStatus,
   readProxyHealth,
   summarizeProbeHistory,
@@ -110,3 +111,15 @@ assert.equal(normalizeExpectedStatus('*'), '*')
 console.log(
   'URL-scoped health, eligibility vs last attempt, fresh verdict and expected-status contracts passed',
 )
+
+const serverSample = {
+  history: [{ time: '2026-01-01T01:00:00Z', delay: 65 }],
+  extra: {
+    [good]: { history: [{ time: '2026-01-01T01:01:00Z', delay: 0 }] },
+    [other]: { history: [{ time: '2026-01-01T01:02:00Z', delay: 72 }] },
+  },
+}
+assert.equal(latestNodeHealth(serverSample, other).state, 'failed')
+assert.equal(latestNodeHealth(serverSample, 'ipv6').latency, 72)
+assert.equal(latestNodeHealth({ history: serverSample.history }, other).latency, 65)
+assert.equal(readProxyHealth(serverSample, 'unmeasured').state, 'unknown')

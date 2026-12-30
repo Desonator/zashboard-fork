@@ -71,7 +71,8 @@ const healthLabel = computed(() => {
 
 const handlerHistoryTip = (e: Event) => {
   const sample = health.value
-  const pingConfig = props.groupName ? proxyMap.value[props.groupName]?.pingConfig : undefined
+  const pingConfig =
+    !sample.sourceNode && props.groupName ? proxyMap.value[props.groupName]?.pingConfig : undefined
   const content = document.createElement('div')
   content.classList.add('flex', 'max-w-[340px]', 'flex-col', 'gap-1')
   const addLine = (text: string, color = 'text-base-content/80') => {
@@ -80,6 +81,7 @@ const handlerHistoryTip = (e: Event) => {
     line.textContent = text
     content.append(line)
   }
+  if (sample.sourceNode) addLine(t('probeSourceNode', { node: sample.sourceNode }), 'break-all')
   if (sample.url) {
     addLine(sample.url, 'break-all text-base-content/50 text-xs')
   }

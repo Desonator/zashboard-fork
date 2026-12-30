@@ -204,6 +204,7 @@ const en = {
   probeAge: 'Last probe · {age}',
   probeInterval: 'Core interval · {seconds}s',
   probeSuccessShare: 'Passed · {passed} of {total} ({percent}%)',
+  probeSourceNode: 'Server measurement: {node}',
   healthLastPassed: 'Last probe passed',
   healthLastFailed: 'Last probe failed',
   healthUnknown: 'Unknown',

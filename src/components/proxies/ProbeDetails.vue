@@ -8,7 +8,13 @@
       <p class="text-base-content/70">
         {{ [target.provider, target.group].filter(Boolean).join(' · ') }}
       </p>
-      <p class="text-base-content/60 text-xs">{{ health.url }}</p>
+      <p v-if="health.sourceNode">{{ t('probeSourceNode', { node: health.sourceNode }) }}</p>
+      <p
+        v-if="health.url"
+        class="text-base-content/60 text-xs"
+      >
+        {{ health.url }}
+      </p>
     </header>
     <div class="bg-base-200 space-y-1 rounded-xl p-3">
       <div class="flex flex-wrap justify-between gap-1">
@@ -86,7 +92,9 @@ import type { ProbeTarget } from '@/store/proxies'
 const { t } = useI18n()
 const props = defineProps<{ target: ProbeTarget }>()
 const ping = computed(() =>
-  props.target.group ? proxyMap.value[props.target.group]?.pingConfig : undefined,
+  !health.value.sourceNode && props.target.group
+    ? proxyMap.value[props.target.group]?.pingConfig
+    : undefined,
 )
 const health = computed(() => {
   const { name, provider, group, catalog } = props.target
