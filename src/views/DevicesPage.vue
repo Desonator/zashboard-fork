@@ -188,27 +188,95 @@
       </div>
       <div
         v-if="selected"
-        class="divide-base-content/10 mt-3 divide-y"
+        ref="details"
+        class="mt-3 scroll-mt-32"
       >
-        <button
-          v-for="{ connection, active } in rows"
-          :key="connection.id"
-          data-testid="device-connection"
-          class="hover:bg-base-200 flex w-full flex-col gap-1 rounded-lg px-2 py-3 text-left text-sm break-all"
-          @click="handlerInfo(connection)"
-        >
-          <span class="font-medium">{{
-            access.hostname(connection) || access.destination(connection) || t('unknown')
-          }}</span>
-          <span class="text-base-content/70 text-xs"
-            >{{ t(active ? 'activeConnections' : 'closedConnections') }} ·
-            {{ access.network(connection) }} · ↓
-            {{ prettyBytesHelper(access.download(connection)) }} ↑
-            {{ prettyBytesHelper(access.upload(connection)) }}</span
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="join">
+            <button
+              v-for="(label, key) in views"
+              :key="key"
+              :data-view="key"
+              :aria-pressed="view === key"
+              class="btn join-item btn-sm px-2"
+              :class="view === key && 'btn-primary'"
+              @click="setView(key)"
+            >
+              {{ t(label) }}
+            </button>
+          </div>
+          <select
+            v-if="!live"
+            class="select select-sm w-auto"
+            data-testid="session-state"
+            :aria-label="t('deviceSessions')"
+            v-model="sessionState"
           >
-          <span class="text-xs">{{ access.rule(connection) || t('unknown') }}</span>
-          <span class="text-primary text-xs">{{ path(connection) || t('unknown') }}</span>
+            <option value="all">{{ t('allConnections') }}</option>
+            <option value="active">{{ t('activeConnections') }}</option>
+            <option value="closed">{{ t('closedConnections') }}</option>
+          </select>
+        </div>
+        <button
+          v-if="focus"
+          class="btn btn-soft btn-sm mt-2 h-auto max-w-full py-2 text-left break-all whitespace-normal"
+          data-testid="clear-device-group"
+          @click="clearFocus"
+        >
+          ← {{ focus.label || t('unknown') }} · {{ count }} ×
         </button>
+        <div
+          v-if="grouped"
+          class="divide-base-content/10 mt-2 divide-y"
+        >
+          <button
+            v-for="group in groupRows"
+            :key="group.key"
+            class="hover:bg-base-200 flex w-full flex-col gap-1 rounded-lg px-2 py-3 text-left text-sm"
+            data-testid="device-group"
+            @click="inspect(group.key, group.label)"
+          >
+            <span class="text-primary font-medium break-all">{{
+              group.label || t('unknown')
+            }}</span>
+            <span class="text-base-content/70 flex flex-wrap gap-x-3 text-xs tabular-nums">
+              <span>{{ t('deviceSessions') }} · {{ group.sessions.length }}</span>
+              <span>{{ t('activeConnections') }} · {{ group.active }}</span>
+              <span
+                >{{ t(view === 'domains' ? 'deviceRoutes' : 'deviceDomains') }} ·
+                {{ group.alternatives.size }}</span
+              >
+            </span>
+            <span class="text-xs tabular-nums"
+              >↓ {{ prettyBytesHelper(group.download) }} ↑
+              {{ prettyBytesHelper(group.upload) }}</span
+            >
+          </button>
+        </div>
+        <div
+          v-else
+          class="divide-base-content/10 mt-2 divide-y"
+        >
+          <button
+            v-for="{ connection, active } in rows"
+            :key="connection.id"
+            data-testid="device-connection"
+            class="hover:bg-base-200 flex w-full flex-col gap-1 rounded-lg px-2 py-3 text-left text-sm break-all"
+            @click="handlerInfo(connection)"
+          >
+            <span class="font-medium">{{
+              access.hostname(connection) || access.destination(connection) || t('unknown')
+            }}</span>
+            <span class="text-base-content/70 text-xs"
+              >{{ t(active ? 'activeConnections' : 'closedConnections') }} ·
+              {{ access.network(connection) }} · ↓
+              {{ prettyBytesHelper(access.download(connection)) }} ↑
+              {{ prettyBytesHelper(access.upload(connection)) }}</span
+            >
+            <span class="text-xs">{{ access.rule(connection) || t('unknown') }}</span>
+            <span class="text-primary text-xs">{{ path(connection) || t('unknown') }}</span>
+          </button>
+        </div>
       </div>
       <p
         v-if="!count"
@@ -259,7 +327,7 @@ import SparklineChart from '@/components/charts/SparklineChart.vue'
 import type { CartesianChartPoint } from '@/components/charts/chart-types'
 import { useConnections } from '@/composables/use-connections'
 import { usePaddingForViews } from '@/composables/use-padding-for-views'
-import { collectDevices } from '@/helper/device-monitor'
+import { collectDevices, groupSessions, reportedChain } from '@/helper/device-monitor'
 import { cachedClientName } from '@/helper/reverse-dns'
 import {
   newDeviceList,
@@ -355,8 +423,7 @@ watch([selected, activeConnections], ([ip], [previous]) => {
 const placeholder = computed(() => t(selected.value ? 'deviceFindDomain' : 'deviceFindIP'))
 const term = computed(() => query.value.trim().toLowerCase())
 const path = (c: Connection) => {
-  const chain = access.value.chains(c)
-  if (!Array.isArray(chain)) return ''
+  const chain = reportedChain(access.value.chains(c))
   return [...chain].reverse().join(' → ')
 }
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
@@ -396,8 +463,22 @@ const filtered = computed(() => {
     }
   })
 })
+const views = {
+  sessions: 'deviceSessions',
+  domains: 'deviceDomains',
+  routes: 'deviceRoutes',
+} as const
+const view = ref<keyof typeof views>('sessions')
+const sessionState = ref<'all' | 'active' | 'closed'>('all')
+const details = ref<HTMLElement>()
+const focus = ref<{ key: string; label: string; page: number; offset: number }>()
+const grouped = computed(() => view.value !== 'sessions' && !focus.value)
 const matches = computed(() => {
-  const items = current.value?.connections ?? []
+  const sessions = current.value?.connections ?? []
+  const items =
+    sessionState.value === 'all'
+      ? sessions
+      : sessions.filter((s) => s.active === (sessionState.value === 'active'))
   if (!term.value) return items
   return items.filter(({ connection: c }) =>
     [access.value.hostname(c), access.value.destination(c), access.value.rule(c), path(c)].some(
@@ -405,7 +486,39 @@ const matches = computed(() => {
     ),
   )
 })
-const count = computed(() => (selected.value ? matches.value.length : filtered.value.length))
+const groups = computed(() =>
+  view.value === 'sessions' ? [] : groupSessions(matches.value, view.value, access.value),
+)
+const sessions = computed(() =>
+  focus.value
+    ? (groups.value.find((g) => g.key === focus.value?.key)?.sessions ?? [])
+    : matches.value,
+)
+const count = computed(() =>
+  !selected.value
+    ? filtered.value.length
+    : grouped.value
+      ? groups.value.length
+      : sessions.value.length,
+)
+const groupRows = computed(() => groups.value.slice((page.value - 1) * size, page.value * size))
+const setView = (mode: keyof typeof views) => {
+  view.value = mode
+  detailPage.value = 1
+  focus.value = undefined
+}
+const inspect = (key: string, label: string) => {
+  focus.value = { key, label, page: detailPage.value, offset: container.value?.scrollTop ?? 0 }
+  detailPage.value = 1
+  void nextTick(() => details.value?.scrollIntoView({ block: 'start' }))
+}
+const clearFocus = async () => {
+  const previous = focus.value
+  focus.value = undefined
+  detailPage.value = Math.min(previous?.page ?? 1, pages.value)
+  await nextTick()
+  container.value?.scrollTo(0, previous?.offset ?? 0)
+}
 const pages = computed(() => Math.max(1, Math.ceil(count.value / size)))
 const cards = computed(() =>
   selected.value
@@ -414,10 +527,12 @@ const cards = computed(() =>
       : []
     : filtered.value.slice((page.value - 1) * size, page.value * size),
 )
-const rows = computed(() => matches.value.slice((page.value - 1) * size, page.value * size))
+const rows = computed(() => sessions.value.slice((page.value - 1) * size, page.value * size))
 const go = (n: number) => {
   page.value = n
-  container.value?.scrollTo(0, 0)
+  if (selected.value && details.value)
+    void nextTick(() => details.value?.scrollIntoView({ block: 'start' }))
+  else container.value?.scrollTo(0, 0)
 }
 const restore = async () => {
   if (list.page > pages.value) list.page = pages.value
@@ -429,7 +544,8 @@ const remember = () => {
 }
 const choose = (ip: string) => {
   remember()
-  detailPage.value = 1
+  sessionState.value = 'all'
+  setView('sessions')
   detailQuery.value = ''
   selected.value = ip
   if (ip) go(1)
@@ -445,14 +561,20 @@ watch([() => list.query, () => list.filter, () => list.sort], () => {
   list.offset = 0
   go(1)
 })
-watch(detailQuery, () => {
-  if (selected.value) go(1)
+watch([detailQuery, sessionState], () => {
+  if (selected.value) {
+    detailPage.value = 1
+    if (container.value && details.value && container.value.scrollTop > details.value.offsetTop)
+      void nextTick(() => details.value?.scrollIntoView({ block: 'start' }))
+  }
 })
 watch(pages, (n) => {
   if (page.value > n) go(n)
 })
 watch([activeBackend, live], () => {
   selected.value = ''
+  setView('sessions')
+  sessionState.value = 'all'
   detailQuery.value = ''
   Object.assign(list, newDeviceList())
   go(1)

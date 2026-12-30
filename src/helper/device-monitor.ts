@@ -95,3 +95,61 @@ export const collectDevices = (
       a.ip.localeCompare(b.ip),
   )
 }
+
+export type SessionGrouping = 'domains' | 'routes'
+type Session = ReturnType<typeof createDevice>['connections'][number]
+type SessionAccess = Pick<
+  ConnectionAccessor,
+  'hostname' | 'destination' | 'chains' | 'download' | 'upload'
+>
+
+export const reportedChain = (chain: unknown): string[] =>
+  Array.isArray(chain) && chain.every((name) => typeof name === 'string' && name.length > 0)
+    ? chain
+    : []
+
+export const groupSessions = (items: Session[], mode: SessionGrouping, access: SessionAccess) => {
+  const groups = new Map<
+    string,
+    {
+      key: string
+      label: string
+      active: number
+      download: number
+      upload: number
+      sessions: Session[]
+      alternatives: Set<string>
+    }
+  >()
+  for (const item of items) {
+    const c = item.connection
+    const host = access.hostname(c) || access.destination(c)
+    const domain = typeof host === 'string' ? host.trim().replace(/\.$/, '').toLowerCase() : ''
+    const chain = reportedChain(access.chains(c))
+    // Group by the reported hop array. A node name may itself contain the display separator.
+    const route = JSON.stringify(chain)
+    const key = mode === 'domains' ? domain : route
+    let group = groups.get(key)
+    if (!group) {
+      group = {
+        key,
+        label: mode === 'domains' ? domain : [...chain].reverse().join(' → '),
+        active: 0,
+        download: 0,
+        upload: 0,
+        sessions: [],
+        alternatives: new Set(),
+      }
+      groups.set(key, group)
+    }
+    group.sessions.push(item)
+    if (item.active) group.active++
+    group.download += positive(access.download(c))
+    group.upload += positive(access.upload(c))
+    const other = mode === 'domains' ? (chain.length ? route : '') : domain
+    if (other) group.alternatives.add(other)
+  }
+  return [...groups.values()].sort(
+    (a, b) => b.download + b.upload - (a.download + a.upload) || a.key.localeCompare(b.key),
+  )
+}

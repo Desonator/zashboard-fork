@@ -35,6 +35,8 @@ const zhTW: LANG_MESSAGE = {
   deviceDefault: '活躍優先',
   deviceSpeed: '速率',
   deviceSessions: '工作階段',
+  deviceDomains: '網域',
+  deviceRoutes: '路由',
   deviceFindIP: 'IP 或標籤',
   deviceFindDomain: '網域、IP、規則或節點',
   devicesResume: '繼續',

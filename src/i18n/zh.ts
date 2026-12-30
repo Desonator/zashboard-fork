@@ -35,6 +35,8 @@ const zh: LANG_MESSAGE = {
   deviceDefault: '活跃优先',
   deviceSpeed: '速率',
   deviceSessions: '会话',
+  deviceDomains: '域名',
+  deviceRoutes: '路由',
   deviceFindIP: 'IP 或标签',
   deviceFindDomain: '域名、IP、规则或节点',
   devicesResume: '继续',

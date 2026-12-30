@@ -95,6 +95,41 @@ try {
         "document.querySelector('[data-testid=device-counts]')?.innerText.match(/(Closed|Закрытые) · 1/)?.length>0",
         'closed connection missing',
       )
+      await click('[data-view=domains]')
+      await until(
+        "document.querySelectorAll('[data-testid=device-group]').length===2",
+        'domain groups missing',
+      )
+      await page.evaluate(
+        "[...document.querySelectorAll('[data-testid=device-group]')].find(el=>el.innerText.includes('example-1.com')).click()",
+      )
+      await until(
+        "document.querySelectorAll('[data-testid=device-connection]').length===1 && document.querySelector('[data-testid=device-connection]').innerText.includes('example-1.com')",
+        'domain drilldown failed',
+      )
+      await click('[data-testid=clear-device-group]')
+      await click('[data-view=routes]')
+      await until(
+        "document.querySelectorAll('[data-testid=device-group]').length===2",
+        'route groups missing',
+      )
+      await page.evaluate(
+        "[...document.querySelectorAll('[data-testid=device-group]')].find(el=>el.innerText.includes('DIRECT')).click()",
+      )
+      await until(
+        "document.querySelectorAll('[data-testid=device-connection]').length===1 && document.querySelector('[data-testid=device-connection]').innerText.includes('example-0.com')",
+        'DIRECT drilldown failed',
+      )
+      await click('[data-testid=clear-device-group]')
+      await click('[data-view=sessions]')
+      await page.evaluate(
+        "const select=document.querySelector('[data-testid=session-state]');select.value='active';select.dispatchEvent(new Event('change'))",
+      )
+      await until(
+        "document.querySelectorAll('[data-testid=device-connection]').length===1 && document.querySelector('[data-testid=device-connection]').innerText.includes('example-1.com')",
+        'live sessions missing',
+      )
+      await page.evaluate("select.value='all';select.dispatchEvent(new Event('change'))")
       await search('example-0.com')
       await until(
         "document.querySelectorAll('[data-testid=device-connection]').length===1",

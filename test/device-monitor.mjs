@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { collectDevices, summarizeClients } from '../src/helper/device-monitor.ts'
+import { collectDevices, groupSessions, summarizeClients } from '../src/helper/device-monitor.ts'
 
 const access = {
   sourceIP: (c) => c.ip,
@@ -86,3 +86,27 @@ assert.equal(collectDevices([], closed.slice(-1), access).length, 1)
 console.log(
   'Devices: IP normalization, live rates, retained bytes, deduplication and isolation passed',
 )
+
+const paths = [['leaf', 'A'], ['DIRECT'], ['A → leaf'], undefined]
+const samples = paths.map((chain, i) => ({
+  active: i === 0,
+  connection: {
+    ...row(String(i), a),
+    chain,
+    host: ['Example.org.', 'example.org', 'notexample.org', ''][i],
+  },
+}))
+const fields = { ...access, hostname: (c) => c.host, destination: () => '', chains: (c) => c.chain }
+const domains = groupSessions(samples, 'domains', fields)
+assert.equal(domains.length, 3)
+assert.equal(domains[0].label, 'example.org')
+assert.equal(domains[0].download, 100)
+assert.equal(domains[0].active, 1)
+assert.equal(domains[0].sessions.length, 2)
+assert.equal(domains[0].alternatives.size, 2)
+const routes = groupSessions(samples, 'routes', fields)
+assert.equal(routes.length, 4)
+assert.equal(routes.filter((group) => group.label === 'A → leaf').length, 2)
+assert.deepEqual(paths[0], ['leaf', 'A'])
+assert.equal(routes.find((group) => !group.label).alternatives.size, 0)
+console.log('Sessions: normalized hosts, exact chains, active/closed counts and traffic')

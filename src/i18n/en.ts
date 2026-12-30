@@ -33,6 +33,8 @@ const en = {
   deviceDefault: 'Active first',
   deviceSpeed: 'Speed',
   deviceSessions: 'Sessions',
+  deviceDomains: 'Domains',
+  deviceRoutes: 'Routes',
   deviceFindIP: 'IP or label',
   deviceFindDomain: 'Domain, IP, rule or node',
   devicesResume: 'Resume',
