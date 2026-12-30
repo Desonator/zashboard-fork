@@ -109,6 +109,23 @@ try {
       (await groupInfo('Group-001')).cards.length === 2,
     'node cards missing',
   )
+  await until(
+    () =>
+      page.evaluate(`(() => {
+    const tag = document.querySelector('[data-group-name=Group-000] .proxies-scrollable-parent [data-health-state=failed]')
+    const cross = tag?.querySelector('svg.latency-state')
+    const icon = tag?.parentElement.querySelector('[data-testid=probe-details-open] svg')
+    if (!cross || !icon) return false
+    const centered = (child, parent) => {
+      const a=child.getBoundingClientRect(), b=parent.getBoundingClientRect()
+      return a.width>0 && a.height<=b.height &&
+        Math.abs(a.x+a.width/2-b.x-b.width/2)<1 && Math.abs(a.y+a.height/2-b.y-b.height/2)<1
+    }
+    return centered(cross,tag) && centered(icon,icon.parentElement)
+  })()`),
+    'latency and history icons must be centered',
+    2500,
+  )
   const one = await groupInfo('Group-000')
   const two = await groupInfo('Group-001')
   assert.ok(one.text.includes('2/2'))

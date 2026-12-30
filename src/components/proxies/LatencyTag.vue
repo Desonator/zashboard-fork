@@ -18,15 +18,15 @@
         v-else-if="state === 'empty'"
         class="latency-state text-base-content h-3 w-3"
       />
-      <span
+      <XMarkIcon
         v-else-if="state === 'failed'"
-        class="latency-state text-sm font-bold"
-        >×</span
-      >
+        aria-hidden="true"
+        class="latency-state size-3.5 stroke-[2.75]"
+      />
       <div
         v-else
         ref="latencyRef"
-        class="latency-state tabular-nums"
+        class="latency-state leading-none tabular-nums"
       >
         {{ latency }}
       </div>
@@ -39,7 +39,7 @@ import { NOT_CONNECTED } from '@/constant'
 import { getColorForLatency } from '@/helper'
 import { useTooltip } from '@/composables/use-tooltip'
 import { getProxyHealth } from '@/assembly/proxies'
-import { BoltIcon } from '@heroicons/vue/24/outline'
+import { BoltIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { CountUp } from 'countup.js'
 import dayjs from 'dayjs'
 import { computed, onUnmounted, ref, watch } from 'vue'

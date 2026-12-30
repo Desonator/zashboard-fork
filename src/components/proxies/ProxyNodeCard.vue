@@ -69,7 +69,18 @@
           openProbeDetails({ name: node.name, group: groupName, provider: providerName })
         "
       >
-        <ChartBarIcon class="size-4" />
+        <svg
+          aria-hidden="true"
+          class="size-3.5 opacity-80"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M1.5 11.5 6 7l3 3 5.5-5.5" />
+        </svg>
       </button>
       <LatencyTag
         :class="[latencyTagSizeClass, 'shrink-0']"
@@ -85,7 +96,7 @@
 
 <script setup lang="ts">
 import { canPinProxyGroup, handlerProxySelect, smartWeightsMap } from '@/assembly/proxies'
-import { ChartBarIcon, LockClosedIcon, LockOpenIcon } from '@heroicons/vue/24/outline'
+import { LockClosedIcon, LockOpenIcon } from '@heroicons/vue/24/outline'
 import { can } from '@/assembly/backend'
 import { openProbeDetailsKey } from '@/store/proxies'
 import { getSmartWeightHistory } from '@/assembly/proxies/smart'
