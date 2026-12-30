@@ -292,11 +292,6 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     icon: ROUTE_ICON_MAP[ROUTE_NAME.proxies],
     items: [
       {
-        key: `${SETTINGS_MENU_KEY.proxies}.speedtestMode`,
-        label: 'speedtestMode',
-        section: 'latency',
-      },
-      {
         key: `${SETTINGS_MENU_KEY.proxies}.speedtestTimeout`,
         label: 'speedtestTimeout',
         section: 'latency',

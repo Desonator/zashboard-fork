@@ -36,7 +36,7 @@ const check = (name, ok, detail = '') => {
 
 const section = (title) => console.log(`\n${title}`)
 
-// 面板测速模式下点组测速会逐个测节点,Selector 型的组才走这条分支
+// 使用普通 Selector 组验证逐节点测速
 const SELECTOR_GROUP = 'Group-003'
 
 const harness = await startHarness({
@@ -261,7 +261,7 @@ try {
       : `点了组测速但节点延迟没动:${beforeTest.map((n) => n.latency).join('/')} → ${lastSample.map((n) => n.latency).join('/')}`,
   )
 
-  // ③ 整体替换 proxyMap:后端测速模式走 fetchProxies 拉一份新的回来
+  // ③ 旧版 core 设置不能阻止逐节点测速后刷新 proxyMap
   await harness.setMockControl({ stableLatency: false, latencyDelayMs: 0 })
 
   const corePage = await harness.openProxiesPage({ settings: { 'config/speedtest-mode': 'core' } })

@@ -4,6 +4,7 @@ import { launchChrome } from './lib/chrome.mjs'
 import { DIST_DIR } from './lib/harness.mjs'
 import { findFreePort } from './lib/ports.mjs'
 import { serveDirectory } from './lib/static-server.mjs'
+import { createMockDaeServer } from './mock-dae-server.mjs'
 import { createMockServer } from './mock-server.mjs'
 
 const requests = []
@@ -115,6 +116,7 @@ try {
     localStorage.setItem('setup/api-list',${JSON.stringify(JSON.stringify([profile]))})
     localStorage.setItem('setup/active-uuid','routes')
     localStorage.setItem('config/language','en')
+    localStorage.setItem('config/speedtest-mode','core')
   `,
   })
   await page.goto(assets.url + '#/proxies')
@@ -176,6 +178,13 @@ try {
   smart.fixed = nodes[5]
   await page.evaluate(
     "document.querySelector('[data-group-name=Group-000] .collapse-motion-header .latency-tag').click()",
+  )
+  await ready(() => probes().length > start)
+  assert.ok(
+    !probes()
+      .slice(start)
+      .some((r) => r.path.startsWith('/group/')),
+    'legacy core setting bypassed the shared queue',
   )
   await ready(() => probes().length >= start + 2)
   assert.deepEqual(
@@ -318,6 +327,60 @@ try {
   console.log(
     'Provider-only automatic update: zero background probes, one changed node, full revision reset',
   )
+  // A plain selector used to bypass per-node caching with the legacy core setting.
+  Object.assign(mock.proxies[group(0)], {
+    all: [nodes[0], nodes[1]],
+    now: nodes[0],
+    expectedStatus: '204',
+  })
+  await page.goto(assets.url + '?legacy=1#/proxies')
+  await ready(() => page.evaluate(`!!document.querySelector('${header} .latency-tag')`))
+  const legacyStart = probes().length
+  await page.evaluate(`document.querySelector('${header} .latency-tag').click()`)
+  await ready(() => probes().length > legacyStart)
+  assert.ok(probes()[legacyStart].path.startsWith('/providers/proxies/'))
+  await ready(() => probes().length === legacyStart + 2)
+  await ready(() => page.evaluate(`!document.querySelector('${header} .loading')`))
+  await page.evaluate("location.hash='/settings?section=proxySettings'")
+  await ready(() =>
+    page.evaluate('!!document.querySelector(\'[data-setting-key$=".speedtestTimeout"] input\')'),
+  )
+  const settings = await page.evaluate(
+    `Array.from(document.querySelectorAll('[data-setting-key]'),el=>el.dataset.settingKey.split('.').pop())`,
+  )
+  assert.ok(!settings.includes('speedtestMode'))
+  for (const key of ['speedtestTimeout', 'lowLatency', 'mediumLatency', 'ipv6Test'])
+    assert.ok(settings.includes(key), key)
+  assert.ok(await page.evaluate("document.body.innerText.includes('Latency test timeout')"))
+  const { server } = await createMockDaeServer({ port: 0, connections: 0 })
+  const dae = await browser.newPage()
+  try {
+    const targets = []
+    server.on('request', (req) => {
+      if (req.method !== 'POST' || req.url !== '/api/v1/probes') return
+      let body = ''
+      req.on('data', (chunk) => {
+        body += chunk
+      })
+      req.on('end', () => targets.push(JSON.parse(body).target))
+    })
+    const daeProfile = { ...profile, uuid: 'dae', type: 'dae', port: String(server.address().port) }
+    await dae.call('Page.addScriptToEvaluateOnNewDocument', {
+      source: `
+      localStorage.setItem('setup/api-list',${JSON.stringify(JSON.stringify([daeProfile]))})
+      localStorage.setItem('setup/active-uuid','dae')
+    `,
+    })
+    await dae.goto(assets.url + '?dae=1#/proxies')
+    await ready(() => dae.evaluate(`!!document.querySelector('${header} .latency-tag')`))
+    await dae.evaluate(`document.querySelector('${header} .latency-tag').click()`)
+    await ready(() => targets.length > 0)
+    assert.deepEqual(targets, [{ type: 'group', group_id: 'group-0' }])
+  } finally {
+    await dae.close()
+    server.closeAllConnections()
+    server.close()
+  }
 } finally {
   await page.close()
   browser.close()

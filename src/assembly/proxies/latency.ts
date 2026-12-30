@@ -1,13 +1,13 @@
 import { can } from '@/assembly/backend'
 import { driver } from '@/assembly/driver'
-import { IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE, SPEEDTEST_MODE } from '@/constant'
+import { IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE } from '@/constant'
 import { captureBackendOperation } from '@/helper/backend-operation'
 import { dismissNotification, showNotification } from '@/helper/notification'
 import { compatibleCoreSample, createProbeCache, pingProfileKey } from '@/helper/probe-cache'
 import { classifyNewProbe, normalizeExpectedStatus, type ProxyHealth } from '@/helper/proxy-health'
 import { notifyRequestError } from '@/helper/request-error'
 import { i18n } from '@/i18n'
-import { independentLatencyTest, IPv6test, speedtestMode, speedtestTimeout } from '@/store/settings'
+import { independentLatencyTest, IPv6test, speedtestTimeout } from '@/store/settings'
 import pLimit from 'p-limit'
 import { shallowReactive, shallowRef } from 'vue'
 import { fetchProxies } from './actions'
@@ -452,12 +452,6 @@ const testGroupThroughCore = async (groupName: string, owns: () => boolean) => {
   )
 }
 
-const mustPreserveSelection = (type: string, fixed?: string) =>
-  !!fixed ||
-  [PROXY_TYPE.Smart, PROXY_TYPE.Fallback, PROXY_TYPE.URLTest].includes(
-    type.toLowerCase() as PROXY_TYPE,
-  )
-
 export const proxyGroupLatencyTest = async (
   proxyGroupName: string,
   owns = captureBackendOperation(),
@@ -465,19 +459,12 @@ export const proxyGroupLatencyTest = async (
   if (!owns() || !can('latencyTest')) return
   const group = proxyMap.value[proxyGroupName]
   if (!group) return
-  const probes = (group.all ?? [])
-    .filter(isLatencyTestable)
-    .map((name) => createProbe(name, proxyGroupName))
-  const needsPerNode =
-    mustPreserveSelection(group.type, group.fixed) ||
-    probes.some((probe) => probe.expected !== normalizeExpectedStatus(group.expectedStatus))
-  // /group/.../delay itself clears pins on URLTest/Fallback/Smart in
-  // compatible cores. Use per-node calls for such groups even in "core"
-  // mode. Never DELETE a fixed selection as a side effect of a measurement.
-  if (
-    can('nodeLatencyTest') &&
-    (needsPerNode || speedtestMode.value === SPEEDTEST_MODE.DASHBOARD)
-  ) {
+  // Group probes can clear manual selections. Prefer the shared per-node
+  // queue whenever supported, including selectors and pinned groups.
+  if (can('nodeLatencyTest')) {
+    const probes = (group.all ?? [])
+      .filter(isLatencyTestable)
+      .map((name) => createProbe(name, proxyGroupName))
     return testIndividualBatch(`${proxyGroupName}\n@${getTestUrl(proxyGroupName)}`, probes, owns)
   }
   if (group.fixed) {

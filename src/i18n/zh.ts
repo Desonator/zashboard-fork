@@ -220,12 +220,7 @@ const zh: LANG_MESSAGE = {
   smartWeightHistoryEmpty: '尚未记录权重快照。',
   providerHealthSummary: '可用节点：{available}/{total}',
   providerUpdatedAt: '上次更新：{time}',
-  speedtestTimeout: '测速超时',
-  speedtestMode: '测速方式',
-  speedtestModeDashboard: '面板控制',
-  speedtestModeCore: '核心控制',
-  speedtestModeTip:
-    '面板控制逐个测速并显示进度。核心控制在安全时调用分组测速；可固定节点的组始终逐个测速以保留固定选择。全部测速会去除重复测试。',
+  speedtestTimeout: '延迟测试超时',
   connectionStyle: '连接样式',
   logStyle: '日志样式',
   ruleStyle: '规则样式',

@@ -112,11 +112,6 @@ export enum PROXY_SEARCH_MODE {
   GROUP = 'group',
 }
 
-export enum SPEEDTEST_MODE {
-  CORE = 'core',
-  DASHBOARD = 'dashboard',
-}
-
 export enum FOLDER_MODE {
   AUTO = 'auto',
   ON = 'on',

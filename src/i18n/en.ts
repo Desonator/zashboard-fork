@@ -227,12 +227,7 @@ const en = {
   smartWeightHistoryEmpty: 'No weight snapshots have been recorded yet.',
   providerHealthSummary: 'Available nodes: {available}/{total}',
   providerUpdatedAt: 'Last updated: {time}',
-  speedtestTimeout: 'Speedtest timeout',
-  speedtestMode: 'Speedtest mode',
-  speedtestModeDashboard: 'Dashboard controlled',
-  speedtestModeCore: 'Core controlled',
-  speedtestModeTip:
-    'Dashboard controlled checks nodes individually with progress. Core controlled uses the group API when safe, but pin-capable groups always use individual checks to preserve pinned selections. Testing all groups deduplicates individual probes.',
+  speedtestTimeout: 'Latency test timeout',
   connectionStyle: 'Connection style',
   logStyle: 'Log style',
   ruleStyle: 'Rule style',

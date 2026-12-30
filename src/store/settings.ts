@@ -21,7 +21,6 @@ import {
   PROXY_SEARCH_MODE,
   PROXY_SORT_TYPE,
   SETTINGS_MENU_KEY,
-  SPEEDTEST_MODE,
   TABLE_SIZE,
   TABLE_WIDTH_MODE,
   type THEME,
@@ -336,10 +335,6 @@ export const proxyFolderMode = useStorage<FOLDER_MODE>(
 
 export const independentLatencyTest = true
 export const speedtestTimeout = useStorage<number>('config/speedtest-timeout', 5000)
-export const speedtestMode = useStorage<SPEEDTEST_MODE>(
-  'config/speedtest-mode',
-  SPEEDTEST_MODE.DASHBOARD,
-)
 export const proxySearchMode = useStorage<PROXY_SEARCH_MODE>(
   'config/proxy-search-mode',
   PROXY_SEARCH_MODE.GROUP,

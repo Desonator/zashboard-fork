@@ -232,12 +232,7 @@ const ru: LANG_MESSAGE = {
   smartWeightHistoryEmpty: 'История появится после первого снимка весов.',
   providerHealthSummary: 'Доступно узлов: {available}/{total}',
   providerUpdatedAt: 'Последнее обновление: {time}',
-  speedtestTimeout: 'Таймаут теста скорости',
-  speedtestMode: 'Режим теста скорости',
-  speedtestModeDashboard: 'Управление панелью',
-  speedtestModeCore: 'Управление ядром',
-  speedtestModeTip:
-    'В режиме панели узлы проверяются по отдельности с отображением прогресса. В режиме ядра групповой API используется только когда это безопасно; группы с закреплением всегда проверяются по узлам, чтобы сохранить выбор. Массовая проверка исключает повторные замеры.',
+  speedtestTimeout: 'Таймаут проверки задержки',
   connectionStyle: 'Стиль подключения',
   logStyle: 'Стиль логов',
   ruleStyle: 'Стиль правил',

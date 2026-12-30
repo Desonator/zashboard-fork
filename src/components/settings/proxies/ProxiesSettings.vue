@@ -6,26 +6,6 @@
       </div>
       <div class="settings-grid">
         <SettingItem
-          :setting-key="k.speedtestMode"
-          :when="can('customTestUrl')"
-        >
-          <div class="setting-item-label">
-            {{ $t('speedtestMode') }}
-            <QuestionMarkCircleIcon
-              class="h-4 w-4"
-              @mouseenter="speedtestModeTip"
-            />
-          </div>
-          <SelectInput
-            class="select select-sm min-w-24"
-            v-model="speedtestMode"
-            :options="[
-              { value: SPEEDTEST_MODE.DASHBOARD, label: $t('speedtestModeDashboard') },
-              { value: SPEEDTEST_MODE.CORE, label: $t('speedtestModeCore') },
-            ]"
-          />
-        </SettingItem>
-        <SettingItem
           :setting-key="k.speedtestTimeout"
           :when="can('customTestUrl')"
         >
@@ -187,8 +167,7 @@ import SelectInput from '@/components/common/SelectInput.vue'
 import SettingItem from '@/components/settings/SettingItem.vue'
 import { useIsSettingVisible } from '@/composables/use-setting-visibility'
 import { PROXIES_ITEM_KEYS } from '@/config/settings-items'
-import { FOLDER_MODE, PROXY_CARD_SIZE, PROXY_PREVIEW_TYPE, SPEEDTEST_MODE } from '@/constant'
-import { useTooltip } from '@/composables/use-tooltip'
+import { FOLDER_MODE, PROXY_CARD_SIZE, PROXY_PREVIEW_TYPE } from '@/constant'
 import { getMinCardWidth } from '@/helper/utils'
 import {
   displayGlobalByMode,
@@ -200,20 +179,16 @@ import {
   proxyGroupIconMargin,
   proxyGroupIconSize,
   proxyPreviewType,
-  speedtestMode,
   speedtestTimeout,
   truncateProxyName,
   proxyFolderMode,
   twoColumnProxyGroup,
 } from '@/store/settings'
-import { QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import IconSettings from './IconSettings.vue'
 
 const k = PROXIES_ITEM_KEYS
 const isVisibleSpeedtestTimeout = useIsSettingVisible(k.speedtestTimeout)
-const isVisibleSpeedtestMode = useIsSettingVisible(k.speedtestMode)
 const isVisibleLowLatency = useIsSettingVisible(k.lowLatencyDesc)
 const isVisibleMediumLatency = useIsSettingVisible(k.mediumLatencyDesc)
 const isVisibleIpv6Test = useIsSettingVisible(k.ipv6Test)
@@ -227,12 +202,6 @@ const isVisibleProxyGroupIconSize = useIsSettingVisible(k.proxyGroupIconSize)
 const isVisibleProxyGroupIconMargin = useIsSettingVisible(k.proxyGroupIconMargin)
 const isVisibleIconSettings = useIsSettingVisible(k.icon)
 
-const { showTip } = useTooltip()
-const { t } = useI18n()
-const speedtestModeTip = (e: Event) => {
-  return showTip(e, t('speedtestModeTip'))
-}
-
 const handlerProxyCardSizeChange = () => {
   minProxyCardWidth.value = getMinCardWidth(proxyCardSize.value)
 }
@@ -240,7 +209,6 @@ const handlerProxyCardSizeChange = () => {
 const hasVisibleLatencyItems = computed(() => {
   return (
     isVisibleSpeedtestTimeout.value ||
-    isVisibleSpeedtestMode.value ||
     isVisibleLowLatency.value ||
     isVisibleMediumLatency.value ||
     isVisibleIpv6Test.value
