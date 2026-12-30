@@ -5,6 +5,7 @@ export enum KEYBOARD_SHORTCUT_ACTION {
   TOGGLE_MANAGE_HIDDEN_GROUP = 'proxies:toggle-manage-hidden-group',
   BACKEND_PREVIOUS = 'backend:previous',
   BACKEND_NEXT = 'backend:next',
+  GLOBAL_SEARCH = 'search:global',
   PAGE_1 = 'page:1',
   PAGE_2 = 'page:2',
   PAGE_3 = 'page:3',
@@ -86,6 +87,7 @@ export const KEYBOARD_SHORTCUTS = {
     defaultKey: '6',
     label: 'keyboardShortcutPageName',
   },
+  [KEYBOARD_SHORTCUT_ACTION.GLOBAL_SEARCH]: { defaultKey: 'Ctrl+K', label: 'globalSearch' },
 } as const
 
 export const normalizeShortcutKey = (key: string) => {

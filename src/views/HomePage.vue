@@ -13,6 +13,7 @@
         @transitionend="syncSidebarLayoutState"
       />
     </div>
+    <GlobalSearch />
     <RouterView v-slot="{ Component }">
       <div
         class="relative flex-1 overflow-hidden"
@@ -62,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import GlobalSearch from '@/components/common/GlobalSearch.vue'
 import { isBackendAvailable } from '@/assembly/probe'
 import { startBackendSession } from '@/assembly/session'
 import SideBar from '@/components/sidebar/SideBar.vue'

@@ -91,6 +91,12 @@ const { t } = useI18n()
 const shortcuts = computed(() => {
   return [
     {
+      action: KEYBOARD_SHORTCUT_ACTION.GLOBAL_SEARCH,
+      defaultKey: getDefaultShortcutKey(KEYBOARD_SHORTCUT_ACTION.GLOBAL_SEARCH),
+      key: getShortcutKey(KEYBOARD_SHORTCUT_ACTION.GLOBAL_SEARCH),
+      label: KEYBOARD_SHORTCUTS[KEYBOARD_SHORTCUT_ACTION.GLOBAL_SEARCH].label,
+    },
+    {
       action: KEYBOARD_SHORTCUT_ACTION.TOGGLE_SIDEBAR,
       defaultKey: getDefaultShortcutKey(KEYBOARD_SHORTCUT_ACTION.TOGGLE_SIDEBAR),
       key: getShortcutKey(KEYBOARD_SHORTCUT_ACTION.TOGGLE_SIDEBAR),

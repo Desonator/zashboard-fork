@@ -1,4 +1,6 @@
+import { ROUTE_NAME } from '@/constant'
 import { renderRoutes } from '@/helper'
+import { openDialogCount } from '@/helper/dialog'
 import {
   getDefaultShortcutKey,
   KEYBOARD_SHORTCUT_ACTION,
@@ -7,6 +9,7 @@ import {
   PAGE_SHORTCUT_ACTION_INDEX_MAP,
   serializeShortcutEvent,
 } from '@/helper/keyboard'
+import { searchOpen } from '@/store/global-search'
 import { isSidebarCollapsed, keyboardShortcuts, manageHiddenGroup } from '@/store/settings'
 import { activeBackend, switchActiveBackend } from '@/store/setup'
 import { computed, onMounted, onUnmounted } from 'vue'
@@ -58,6 +61,7 @@ export const useKeyboard = () => {
   const handleKeydown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null
     if (
+      searchOpen.value ||
       target instanceof HTMLInputElement ||
       target instanceof HTMLTextAreaElement ||
       target?.isContentEditable
@@ -71,6 +75,17 @@ export const useKeyboard = () => {
       return
     }
 
+    if (action === KEYBOARD_SHORTCUT_ACTION.GLOBAL_SEARCH) {
+      if (
+        !openDialogCount.value &&
+        activeBackend.value &&
+        router.currentRoute.value.name !== ROUTE_NAME.setup
+      ) {
+        event.preventDefault()
+        searchOpen.value = true
+      }
+      return
+    }
     if (action === KEYBOARD_SHORTCUT_ACTION.TOGGLE_SIDEBAR) {
       event.preventDefault()
       isSidebarCollapsed.value = !isSidebarCollapsed.value

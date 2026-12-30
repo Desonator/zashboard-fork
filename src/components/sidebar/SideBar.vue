@@ -6,6 +6,18 @@
     @transitionend="handleTransitionEnd"
   >
     <div :class="twMerge('flex h-full flex-col gap-2', isSidebarCollapsed ? 'w-18 px-0' : 'w-60')">
+      <button
+        type="button"
+        data-testid="global-open"
+        :aria-label="t('globalSearch')"
+        class="btn btn-soft min-h-11 shrink-0"
+        :class="isSidebarCollapsed ? 'btn-circle self-center' : 'justify-start'"
+        @click="searchOpen = true"
+      >
+        <MagnifyingGlassIcon class="size-5" /><span v-if="!isSidebarCollapsed">{{
+          t('globalSearch')
+        }}</span>
+      </button>
       <NavMenu
         ref="navMenuRef"
         class="flex-1"
@@ -31,6 +43,8 @@
 </template>
 
 <script setup lang="ts">
+import { searchOpen } from '@/store/global-search'
+import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import NavMenu, { type NavMenuItem } from '@/components/common/NavMenu.vue'
 import CommonSidebar from '@/components/sidebar/CommonCtrl.vue'
 import { ROUTE_ICON_MAP } from '@/constant'

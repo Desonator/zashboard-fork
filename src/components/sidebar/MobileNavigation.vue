@@ -41,6 +41,15 @@
       class="flex flex-col gap-2"
     >
       <button
+        type="button"
+        data-testid="global-open"
+        :aria-label="t('globalSearch')"
+        class="btn btn-soft min-h-11 shrink-0 justify-start"
+        @click="showSearch"
+      >
+        <MagnifyingGlassIcon class="size-5" /><span>{{ t('globalSearch') }}</span>
+      </button>
+      <button
         v-for="r in extraRoutes"
         :key="r"
         :data-extra="r"
@@ -125,6 +134,8 @@
 </template>
 
 <script setup lang="ts">
+import { searchOpen } from '@/store/global-search'
+import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import DialogWrapper from '@/components/common/DialogWrapper.vue'
 import { ROUTE_ICON_MAP, ROUTE_NAME } from '@/constant'
 import { defaultPins, extraRoutes, pinnedRoutes, renderRoutes } from '@/helper'
@@ -155,6 +166,10 @@ const choices = computed(() => [
   ...draft.value,
   ...renderRoutes.value.filter((r) => !draft.value.includes(r)),
 ])
+const showSearch = () => {
+  open.value = false
+  searchOpen.value = true
+}
 const showMore = () => {
   editing.value = false
   open.value = true
