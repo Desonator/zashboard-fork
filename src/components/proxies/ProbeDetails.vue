@@ -47,6 +47,20 @@
       <p v-if="summary.ageSeconds !== undefined && health.lastAttempt">
         {{ t('probeAge', { age: fromNow(health.lastAttempt.time) }) }}
       </p>
+      <p
+        v-if="
+          health.state !== 'passed' &&
+          health.lastSuccess?.time &&
+          dayjs(health.lastSuccess.time).isValid()
+        "
+      >
+        {{
+          t('healthLastSuccessful', {
+            time: dayjs(health.lastSuccess.time).format('YYYY-MM-DD HH:mm:ss'),
+            delay: health.lastSuccess.delay,
+          })
+        }}
+      </p>
       <p v-if="ping?.interval && Number.isFinite(ping.interval) && ping.interval > 0">
         {{ t('probeInterval', { seconds: ping.interval }) }}
       </p>

@@ -95,10 +95,10 @@ try {
   for (const n of nodes) {
     mock.proxies[n].extra[testUrl] = {
       alive: true,
-      history: [
-        { time: new Date(Date.now() - 180000).toISOString(), delay: 0 },
-        { time: new Date(Date.now() - 111000).toISOString(), delay: 42 },
-      ],
+      history: [90, 80, 71, 63, 0, 51, 42].map((delay, i) => ({
+        time: new Date(Date.now() - (7 - i) * 111000).toISOString(),
+        delay,
+      })),
     }
   }
   const profile = {
@@ -130,20 +130,28 @@ try {
   await page.evaluate(
     `document.querySelector('${tag}').dispatchEvent(new MouseEvent('mouseenter'))`,
   )
-  await ready(() =>
-    page.evaluate("document.querySelector('.tippy-content')?.textContent.includes('Last probe ·')"),
+  await ready(() => page.evaluate("!!document.querySelector('.tippy-content')"))
+  const rows = await page.evaluate(
+    "Array.from(document.querySelector('.tippy-content').firstElementChild.children, row=>Array.from(row.children,cell=>cell.textContent))",
   )
-  const tooltip = await page.evaluate("document.querySelector('.tippy-content').textContent")
-  assert.match(tooltip, /Core interval · 60s/)
-  assert.match(tooltip, /Passed · 1 of 2 \(50%\)/)
-  assert.doesNotMatch(tooltip, /Invalid Date/)
+  assert.deepEqual(
+    rows.map((row) => row[1]),
+    ['42 ms', '51 ms', '×', '63 ms', '71 ms'],
+  )
+  assert.ok(rows.every((row) => row.length === 2 && /^\d{2}:\d{2}:\d{2}$/.test(row[0])))
   const historyButton = '[data-group-name=Group-000] [data-testid=probe-details-open]'
   await page.evaluate(`document.querySelector('${historyButton}').click()`)
   await ready(() =>
     page.evaluate(
-      "document.querySelector('[data-testid=probe-details]')?.innerText.includes('Passed · 1 of 2 (50%)')",
+      "document.querySelector('[data-testid=probe-details]')?.innerText.includes('Passed · 6 of 7 (86%)')",
     ),
   )
+  const details = await page.evaluate(
+    "document.querySelector('[data-testid=probe-details]').innerText",
+  )
+  assert.match(details, /Core interval · 60s/)
+  assert.match(details, /Last probe ·/)
+  assert.ok(details.includes(testUrl) && details.includes('90 ms'))
   await page.evaluate(
     "document.querySelector('[role=dialog].modal-open [aria-label=close]').click()",
   )
@@ -232,11 +240,7 @@ try {
     await mobile.evaluate(
       `document.querySelector('${target}').dispatchEvent(new MouseEvent('mouseenter'))`,
     )
-    await ready(() =>
-      mobile.evaluate(
-        "document.querySelector('.tippy-content')?.textContent.includes('Интервал ядра · 60 с')",
-      ),
-    )
+    await ready(() => mobile.evaluate("!!document.querySelector('.tippy-content time')"))
     await ready(() =>
       mobile.evaluate("document.querySelector('.tippy-box')?.dataset.state==='visible'"),
     )

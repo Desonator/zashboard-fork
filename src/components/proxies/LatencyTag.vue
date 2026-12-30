@@ -37,10 +37,8 @@
 <script setup lang="ts">
 import { NOT_CONNECTED } from '@/constant'
 import { getColorForLatency } from '@/helper'
-import { summarizeProbeHistory } from '@/helper/proxy-health'
-import { fromNow } from '@/helper/utils'
 import { useTooltip } from '@/composables/use-tooltip'
-import { getProxyHealth, proxyMap } from '@/assembly/proxies'
+import { getProxyHealth } from '@/assembly/proxies'
 import { BoltIcon } from '@heroicons/vue/24/outline'
 import { CountUp } from 'countup.js'
 import dayjs from 'dayjs'
@@ -70,89 +68,29 @@ const healthLabel = computed(() => {
 })
 
 const handlerHistoryTip = (e: Event) => {
-  const sample = health.value
-  const pingConfig =
-    !sample.sourceNode && props.groupName ? proxyMap.value[props.groupName]?.pingConfig : undefined
+  const rows = health.value.history.slice(-5).reverse()
   const content = document.createElement('div')
-  content.classList.add('flex', 'max-w-[340px]', 'flex-col', 'gap-1')
-  const addLine = (text: string, color = 'text-base-content/80') => {
-    const line = document.createElement('div')
-    line.className = color
-    line.textContent = text
-    content.append(line)
-  }
-  if (sample.sourceNode) addLine(t('probeSourceNode', { node: sample.sourceNode }), 'break-all')
-  if (sample.url) {
-    addLine(sample.url, 'break-all text-base-content/50 text-xs')
-  }
-  const availability = t(
-    sample.alive === undefined
-      ? 'healthUnknown'
-      : sample.alive
-        ? 'healthEligible'
-        : 'healthIneligible',
-  )
-  addLine(
-    `${t(pingConfig ? 'healthPingConfigAvailability' : 'healthAvailability')}: ${availability}`,
-    sample.alive === true
-      ? 'text-low-latency'
-      : sample.alive === false
-        ? 'text-high-latency'
-        : 'text-base-content/60',
-  )
-  addLine(
-    t(
-      sample.state === 'unknown'
-        ? 'healthNoSample'
-        : sample.state === 'passed'
-          ? 'healthLastPassed'
-          : 'healthLastFailed',
-    ),
-  )
-  const summary = summarizeProbeHistory(sample)
-  if (summary.ageSeconds !== undefined && sample.lastAttempt) {
-    const age =
-      summary.ageSeconds < 60
-        ? t('probeSecondsAgo', { seconds: summary.ageSeconds })
-        : fromNow(sample.lastAttempt.time)
-    addLine(t('probeAge', { age }))
-  }
-  const interval = pingConfig?.interval
-  if (typeof interval === 'number' && Number.isFinite(interval) && interval > 0)
-    addLine(t('probeInterval', { seconds: interval }))
-  if (summary.percent !== undefined)
-    addLine(
-      t('probeSuccessShare', {
-        passed: summary.passed,
-        total: summary.rows.length,
-        percent: summary.percent,
-      }),
-    )
-  if (sample.lastSuccess && dayjs(sample.lastSuccess.time).isValid()) {
-    addLine(
-      t('healthLastSuccessful', {
-        time: dayjs(sample.lastSuccess.time).format('YYYY-MM-DD HH:mm:ss'),
-        delay: sample.lastSuccess.delay,
-      }),
-      'text-base-content/60',
-    )
-  }
-  for (const item of summary.rows) {
+  content.className = 'flex flex-col gap-1 text-xs tabular-nums'
+  if (!rows.length) content.textContent = t('healthNoSample')
+  for (const item of rows) {
     const row = document.createElement('div')
-    const time = document.createElement('span')
+    const time = document.createElement('time')
     const delay = document.createElement('span')
-    row.classList.add('flex', 'items-center', 'justify-between', 'gap-2')
-    time.textContent =
-      item.time && dayjs(item.time).isValid() ? dayjs(item.time).format('YYYY-MM-DD HH:mm:ss') : '—'
-    time.classList.add('text-base-content/60', 'whitespace-nowrap')
-    delay.textContent = item.delay > NOT_CONNECTED ? `${item.delay}ms` : t('healthLastFailed')
-    delay.className =
-      item.delay > NOT_CONNECTED ? getColorForLatency(item.delay) : 'text-high-latency'
+    row.className = 'flex items-center justify-between gap-4 whitespace-nowrap'
+    time.className = 'text-base-content/60'
+    const stamp = dayjs(item.time)
+    time.textContent = item.time && stamp.isValid() ? stamp.format('HH:mm:ss') : '—'
+    if (item.delay > NOT_CONNECTED) {
+      delay.textContent = item.delay + ' ms'
+      delay.className = getColorForLatency(item.delay)
+    } else {
+      delay.textContent = '×'
+      delay.className = 'text-high-latency'
+      delay.setAttribute('aria-label', t('healthLastFailed'))
+    }
     row.append(time, delay)
     content.append(row)
   }
-  // Eligibility can represent the sampling window, not the result of a
-  // particular download. Never attach it to an individual history entry.
   showTip(e, content, { delay: [500, 0], trigger: 'mouseenter', touch: ['hold', 500] })
 }
 
