@@ -44,12 +44,7 @@ async function run(label, root) {
     const port = await findFreePort()
     chrome = await launchChrome({
       port,
-      args: [
-        '--proxy-server=http://127.0.0.1:0',
-        '--disable-background-networking',
-        '--use-angle=swiftshader',
-        '--enable-unsafe-swiftshader',
-      ],
+      args: ['--proxy-server=http://127.0.0.1:0', '--disable-background-networking'],
     })
     browser = await connectBrowser(port)
     const page = await browser.newPage()
@@ -146,7 +141,7 @@ async function run(label, root) {
     for (const route of ['proxies', 'devices', 'overview', 'connections', 'logs']) {
       await go(route)
       if (route === 'overview')
-        await ready(() => page.evaluate("!!document.querySelector('.earth-globe-card canvas')"))
+        await ready(() => page.evaluate("!!document.querySelector('.charts-card canvas')"))
       await measure(route, dwell)
       if (
         route === 'proxies' &&

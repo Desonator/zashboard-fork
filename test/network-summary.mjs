@@ -27,7 +27,6 @@ try {
         'config/overview-card-order': JSON.stringify(
           [
             'ChartsCard',
-            'EarthGlobeCard',
             'NetworkCard',
             'ProviderTrafficOverview',
             'TopologyCharts',

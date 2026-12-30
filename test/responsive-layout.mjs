@@ -126,9 +126,9 @@ try {
         )
         assert.deepEqual(await p.evaluate(`(${checkServerText})()`), [], 'wide search font')
       }
-      await inspect('overview', "!!document.querySelector('.earth-globe-card button')", [
-        '.earth-globe-card',
-        '.earth-globe-card button',
+      await inspect('overview', "!!document.querySelector('.network-card button')", [
+        '.network-card',
+        '.network-card button',
         '.base-container:has(progress)',
       ])
       await inspect('rules', "document.body.innerText.includes('longdomain')", ['.collapse-title'])

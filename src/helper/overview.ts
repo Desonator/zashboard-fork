@@ -1,4 +1,4 @@
-import { getPublicIPInfo, type IPInfo } from '@/api/geoip'
+import { getPublicIPInfo } from '@/api/geoip'
 import type { IP_INFO_API } from '@/constant'
 import { browserTimeout } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
@@ -8,23 +8,16 @@ export type IPCheckResult = {
   api: IP_INFO_API | null
   ip: string[]
   ipWithPrivacy: string[]
-  info: IPInfo | null
 }
 
 export const clearIPResult = (): IPCheckResult => ({
   api: null,
   ip: [],
   ipWithPrivacy: [],
-  info: null,
 })
 
 export const ipCheckPrimaryResult = ref(clearIPResult())
 export const ipCheckSecondaryResult = ref(clearIPResult())
-
-export const getCachedPublicIPInfo = (api: IP_INFO_API) =>
-  [ipCheckPrimaryResult.value, ipCheckSecondaryResult.value].find(
-    (result) => result.api === api && result.info,
-  )?.info ?? null
 
 export const baiduLatency = ref<number[]>([])
 export const githubLatency = ref<number[]>([])

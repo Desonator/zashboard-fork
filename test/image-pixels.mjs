@@ -36,20 +36,12 @@ const chrome = await launchChrome({ port })
 const browser = await connectBrowser(port)
 try {
   const page = await browser.newPage()
-  for (const file of [
-    'dae.jpg',
-    'metacubex.jpg',
-    'earth/background.jpg',
-    'earth/earth-day.webp',
-    'earth/earth-night.webp',
-    'earth/earth-surface.webp',
-  ]) {
+  for (const file of ['dae.jpg', 'metacubex.jpg']) {
     const { name, ext } = parse(file)
     const matches = files.filter((p) => p.startsWith(name + '-') && p.endsWith(ext))
     assert.equal(matches.length, 1, file)
-    const mime = ext === '.jpg' ? 'image/jpeg' : 'image/webp'
     const urls = [join(reference, file), join(assets, matches[0])].map(
-      (path) => 'data:' + mime + ';base64,' + readFileSync(path, 'base64'),
+      (path) => 'data:image/jpeg;base64,' + readFileSync(path, 'base64'),
     )
     const pixels = await page.evaluate(`(${compareImages})(${JSON.stringify(urls)})`)
     console.log(file, pixels, 'identical pixels')

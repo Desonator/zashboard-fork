@@ -7,6 +7,7 @@ const [, , variant, root = 'dist'] = process.argv
 assert.ok(['all', 'none'].includes(variant), 'Usage: node test/build-assets.mjs all|none [dist]')
 const files = readdirSync(root, { recursive: true }).filter((p) => statSync(join(root, p)).isFile())
 const sw = readFileSync(join(root, 'sw.js'), 'utf8')
+const geoDatabases = new Set(['GeoLite2-Country.mmdb', 'GeoLite2-ASN.mmdb'])
 const sizes = {}
 const families = new Set()
 let total = 0
@@ -16,6 +17,8 @@ for (const file of files) {
   const ext = extname(file)
   // The full Lodash build embeds the template compiler, unused by the dashboard.
   if (ext === '.js') {
+    for (const db of geoDatabases) if (data.includes(db)) geoDatabases.delete(db)
+    assert.ok(!data.includes('dbip-city-lite'), file)
     assert.ok(
       !data.includes('lodash.templateSources'),
       `Unexpected Lodash template compiler in ${file}`,
@@ -39,12 +42,18 @@ for (const file of files) {
     assert.ok(files.includes(path), `${file}: missing local asset ${url}`)
   }
 }
+assert.deepEqual([...geoDatabases], [], 'Missing connection GeoIP database URLs')
 console.log({ variant, files: files.length, bytes: total, deflateBytes: compressed, sizes })
 for (const family of ['NotoEmoji', 'Twemoji']) assert.ok(families.has(family), family)
 for (const family of ['Fira Sans', 'MiSans-VF', 'PingFangSC-Regular', 'SarasaUiSC-Regular']) {
   assert.equal(families.has(family), variant === 'all', family)
 }
-for (const prefix of ['earth-day-', 'earth-night-', 'earth-surface-', 'THIRD_PARTY_NOTICES.md']) {
+for (const file of files) assert.doesNotMatch(file, /earth|geoip\.worker|background-.*\.jpg/i)
+for (const prefix of [
+  'connection-geoip-database-',
+  'NotoColorEmoji-flagsonly-',
+  'TwemojiMozilla-flags-',
+]) {
   const path = files.find((p) => p.split(/[\\/]/).at(-1).startsWith(prefix))
   assert.ok(path, `Missing ${prefix}`)
   assert.ok(sw.includes(path.replaceAll('\\', '/')), `Not precached: ${path}`)

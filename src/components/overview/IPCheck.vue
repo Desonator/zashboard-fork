@@ -131,14 +131,12 @@ const queryingResult = (api: IP_INFO_API): IPCheckResult => ({
   api,
   ip: [t('getting'), ''],
   ipWithPrivacy: [t('getting'), ''],
-  info: null,
 })
 
 const failedResult = (api: IP_INFO_API): IPCheckResult => ({
   api,
   ip: [t('testFailed'), ''],
   ipWithPrivacy: [t('testFailed'), ''],
-  info: null,
 })
 
 const maskIP = (value: string) => {
@@ -175,7 +173,6 @@ const successResult = (info: IPInfo, api: IP_INFO_API): IPCheckResult => {
     api,
     ipWithPrivacy: [label, info.ip],
     ip: [privateLabel, masked],
-    info,
   }
 }
 

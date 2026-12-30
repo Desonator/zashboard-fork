@@ -93,19 +93,9 @@ const migrateIPAPISettings = () => {
     localStorage.setItem(secondaryKey, globalAPI as string)
   }
 
-  const legacyEarthKey = 'config/earth-origin-source'
-  const earthKey = 'config/earth-ip-info-api'
-  const legacyEarthSource = localStorage.getItem(legacyEarthKey)
-
-  if (localStorage.getItem(earthKey) === null) {
-    if (legacyEarthSource === 'china') {
-      localStorage.setItem(earthKey, IP_INFO_API.IPIP)
-    } else if (legacyEarthSource === 'global') {
-      localStorage.setItem(earthKey, IP_INFO_API.IPSB)
-    }
+  for (const key of ['origin-source', 'ip-info-api', 'visual-mode', 'projection']) {
+    localStorage.removeItem('config/earth-' + key)
   }
-
-  localStorage.removeItem(legacyEarthKey)
 }
 
 migrateIPAPISettings()
@@ -258,10 +248,6 @@ const defaultOverviewCardOrder: { card: OVERVIEW_CARD; visible: boolean }[] = [
     visible: true,
   },
   {
-    card: OVERVIEW_CARD.EarthGlobeCard,
-    visible: true,
-  },
-  {
     card: OVERVIEW_CARD.TopologyCharts,
     visible: true,
   },
@@ -289,20 +275,18 @@ export const overviewCardOrder = useStorage<{ card: OVERVIEW_CARD; visible: bool
 )
 
 const allCardTypes = Object.values(OVERVIEW_CARD)
-const existingCardTypes = new Set(overviewCardOrder.value.map((item) => item.card))
+const savedCards = overviewCardOrder.value.filter(({ card }) => allCardTypes.includes(card))
+const existingCardTypes = new Set(savedCards.map((item) => item.card))
 const missingCards = allCardTypes.filter((card) => !existingCardTypes.has(card))
 
-if (missingCards.length > 0) {
-  const nextOrder = [...overviewCardOrder.value]
+if (missingCards.length > 0 || savedCards.length !== overviewCardOrder.value.length) {
+  const nextOrder = [...savedCards]
 
   for (const card of missingCards) {
     const item = { card, visible: true }
 
     if (card === OVERVIEW_CARD.NetworkSummary) {
       nextOrder.unshift(item)
-    } else if (card === OVERVIEW_CARD.EarthGlobeCard) {
-      const topologyIndex = nextOrder.findIndex(({ card }) => card === OVERVIEW_CARD.TopologyCharts)
-      nextOrder.splice(topologyIndex === -1 ? nextOrder.length : topologyIndex, 0, item)
     } else {
       nextOrder.push(item)
     }
@@ -311,9 +295,6 @@ if (missingCards.length > 0) {
   overviewCardOrder.value = nextOrder
 }
 
-export const earthIPInfoAPI = useStorage<IP_INFO_API>('config/earth-ip-info-api', IP_INFO_API.IPIP)
-export const earthVisualMode = useStorage<'flat' | 'space'>('config/earth-visual-mode', 'flat')
-export const earthProjection = useStorage<'3d' | '2d'>('config/earth-projection', '3d')
 export const topologyApplyConnectionFilter = useStorage(
   'config/topology-apply-connection-filter',
   true,

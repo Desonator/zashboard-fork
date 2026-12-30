@@ -20,7 +20,6 @@ const assets = await serveDirectory(DIST_DIR, { mountPath: '/ui/' })
 const port = await findFreePort()
 const chrome = await launchChrome({
   port,
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
 const browser = await connectBrowser(port)
 const cards = [
@@ -51,7 +50,9 @@ const seed = {
   'config/default-theme': 'light',
   'config/earth-projection': '3d',
   'config/log-retention-limit': '2',
-  'config/overview-card-order': JSON.stringify(cards.map((card, i) => ({ card, visible: i < 2 }))),
+  'config/overview-card-order': JSON.stringify(
+    cards.map((card, i) => ({ card, visible: i < 2 || card === 'TopologyCharts' })),
+  ),
 }
 try {
   for (const width of [1440, 360]) {
@@ -85,12 +86,19 @@ try {
       await page.goto(assets.url + '#/overview')
       await until(`document.querySelectorAll('.charts-card canvas').length >= 3 &&
         [...document.querySelectorAll('.charts-card .text-3xl')].slice(0,2).every(el=>parseFloat(el.innerText)>0)`)
-      await until(`document.querySelector('.earth-globe-card canvas')?.width > 1`)
-      for (const mode of ['2d', '3d']) {
-        await click(`.earth-globe-card [data-value="${mode}"]`)
-        await until(`localStorage.getItem('config/earth-projection')==='${mode}' &&
-          document.querySelector('.earth-globe-card [data-value="${mode}"]').ariaSelected==='true'`)
-      }
+      await click('[aria-label="Pause topology updates"]')
+      await click('[aria-label="Resume topology updates"]')
+      assert.equal(await page.evaluate("document.querySelectorAll('.earth-globe-card').length"), 0)
+      assert.equal(await page.evaluate("localStorage.getItem('config/earth-projection')"), null)
+      assert.deepEqual(
+        await page.evaluate("JSON.parse(localStorage.getItem('config/overview-card-order'))"),
+        [
+          { card: 'NetworkSummary', visible: true },
+          ...JSON.parse(seed['config/overview-card-order']).filter(
+            ({ card }) => card !== 'EarthGlobeCard',
+          ),
+        ],
+      )
       await page.evaluate("location.hash='/logs'")
       await until(`!!document.querySelector('input[placeholder$="Regex"]')`)
       for (const payload of ['expired-row', 'alpha-row', 'beta-row']) {
@@ -126,7 +134,7 @@ try {
       await page.evaluate("location.hash='/settings?section=generalSettings'")
       await select('language', 'Русский')
       await select('defaultTheme', 'dark')
-      const applied = `document.documentElement.dataset.theme==='dark' &&
+      const applied = `document.documentElement?.dataset.theme==='dark' &&
         document.querySelector('[data-setting-key$=".language"]')?.innerText.includes('Язык')`
       await until(applied)
       await page.evaluate('window.beforeReload=true')
@@ -135,7 +143,7 @@ try {
       assert.deepEqual(writes, [])
       console.log(
         width,
-        'charts, globe projections, bounded logs, filter and saved appearance passed',
+        'charts, saved card migration, topology pause and resume, bounded logs, filter and saved appearance passed',
       )
     } finally {
       await page.close()
