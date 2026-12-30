@@ -214,3 +214,12 @@ export const getReverseDNSHostname = (ip: string | undefined): string | undefine
   if (!ip) return undefined
   return lookup(ip)
 }
+
+// Passive lookup for lists: never queue PTR requests while rendering clients.
+export const cachedClientName = (ip: string) => {
+  const uuid = activeBackend.value?.uuid
+  if (!uuid || !resolveClientHostname.value) return
+  void reverseDNSRevision.value
+  const entry = memoryCache.get(uuid + '\u0000' + ip)
+  if (entry && !isExpired(entry, Date.now())) return entry.name
+}

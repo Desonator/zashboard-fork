@@ -21,7 +21,7 @@
           v-else
           class="text-lg font-semibold"
         >
-          {{ t('devices') }} · {{ devices.length }}
+          {{ t('devices') }} · {{ filtered.length }}
         </h1>
         <button
           v-if="live"
@@ -55,6 +55,39 @@
           {{ t('devicesResume') }}
         </button>
       </div>
+      <div
+        v-if="!selected"
+        class="mb-3 grid grid-cols-2 gap-2 sm:max-w-md"
+      >
+        <select
+          class="select select-sm w-full min-w-0"
+          v-model="list.filter"
+          data-testid="device-filter"
+          :aria-label="t('deviceFilter')"
+        >
+          <option
+            v-for="key in deviceFilters"
+            :value="key"
+            :key="key"
+          >
+            {{ t(filterLabels[key]) }}
+          </option>
+        </select>
+        <select
+          class="select select-sm w-full min-w-0"
+          v-model="list.sort"
+          data-testid="device-sort"
+          :aria-label="t('sortBy')"
+        >
+          <option
+            v-for="key in deviceSorts"
+            :value="key"
+            :key="key"
+          >
+            {{ t(sortLabels[key]) }}
+          </option>
+        </select>
+      </div>
       <p class="text-base-content/70 mb-3 text-xs leading-relaxed">
         {{ t(live ? 'summaryLiveHint' : 'devicesHint') }}
       </p>
@@ -79,7 +112,7 @@
               :class="device.active ? 'bg-success' : 'bg-base-content/30'"
             ></span>
             <span class="min-w-0 flex-1 font-semibold break-all">{{
-              getManualIPLabel(device.ip) || device.ip
+              deviceName(device.ip) || device.ip
             }}</span>
             <span
               v-if="!selected"
@@ -89,7 +122,7 @@
             >
           </div>
           <div
-            v-if="getManualIPLabel(device.ip)"
+            v-if="deviceName(device.ip)"
             class="text-base-content/70 mt-1 text-xs break-all"
           >
             {{ device.ip }}
@@ -198,6 +231,7 @@
         <span>{{ page }} / {{ pages }}</span>
         <button
           class="btn btn-sm"
+          data-testid="device-next"
           :disabled="page === pages"
           :aria-label="t('deviceNext')"
           @click="go(page + 1)"
@@ -211,8 +245,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref, watch, reactive, nextTick, onMounted } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   activeConnections,
@@ -226,6 +260,14 @@ import type { CartesianChartPoint } from '@/components/charts/chart-types'
 import { useConnections } from '@/composables/use-connections'
 import { usePaddingForViews } from '@/composables/use-padding-for-views'
 import { collectDevices } from '@/helper/device-monitor'
+import { cachedClientName } from '@/helper/reverse-dns'
+import {
+  newDeviceList,
+  saveDeviceList,
+  savedDeviceList,
+  deviceFilters,
+  deviceSorts,
+} from '@/store/devices'
 import { getManualIPLabel } from '@/helper/source-ip'
 import { prettyBytesHelper } from '@/helper/utils'
 import { activeBackend } from '@/store/setup'
@@ -235,8 +277,8 @@ const { t } = useI18n()
 const { paddingBottom } = usePaddingForViews()
 const { handlerInfo } = useConnections()
 const selected = ref('')
-const query = ref('')
-const page = ref(1)
+const detailQuery = ref('')
+const detailPage = ref(1)
 const container = ref<HTMLElement>()
 const size = 20
 const access = computed(() => connectionAccessor())
@@ -248,6 +290,40 @@ const live = computed(() => {
     ? value
     : undefined
 })
+const list = reactive(live.value ? newDeviceList() : { ...savedDeviceList })
+const query = computed({
+  get: () => (selected.value ? detailQuery.value : list.query),
+  set: (value: string) => {
+    if (selected.value) detailQuery.value = value
+    else list.query = value
+  },
+})
+const page = computed({
+  get: () => (selected.value ? detailPage.value : list.page),
+  set: (value: number) => {
+    if (selected.value) detailPage.value = value
+    else list.page = value
+  },
+})
+const deviceName = (ip: string) => getManualIPLabel(ip) || cachedClientName(ip)
+const filterLabels = {
+  all: 'all',
+  active: 'activeConnections',
+  history: 'deviceHistoryOnly',
+  proxy: 'routeProxy',
+  direct: 'deviceDirect',
+  unknown: 'unknown',
+  ipv4: 'deviceIPv4',
+  ipv6: 'deviceIPv6',
+} as const
+const sortLabels = {
+  default: 'deviceDefault',
+  speed: 'deviceSpeed',
+  bytes: 'traffic',
+  sessions: 'deviceSessions',
+  name: 'name',
+  ip: 'sourceIPAddress',
+} as const
 const devices = computed(() => {
   const kind = live.value
   return collectDevices(
@@ -283,13 +359,43 @@ const path = (c: Connection) => {
   if (!Array.isArray(chain)) return ''
   return [...chain].reverse().join(' → ')
 }
-const filtered = computed(() =>
-  term.value
-    ? devices.value.filter((d) =>
-        [d.ip, getManualIPLabel(d.ip)].some((v) => v?.toLowerCase().includes(term.value)),
-      )
-    : devices.value,
-)
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+const filtered = computed(() => {
+  const text = list.query.trim().toLowerCase()
+  const result = devices.value.filter((d) => {
+    if (text && ![d.ip, deviceName(d.ip)].some((v) => v?.toLowerCase().includes(text))) return false
+    switch (list.filter) {
+      case 'active':
+        return d.active > 0
+      case 'history':
+        return !d.active
+      case 'ipv4':
+        return !d.ip.includes(':')
+      case 'ipv6':
+        return d.ip.includes(':')
+      case 'all':
+        return true
+      default:
+        return d.routes[list.filter] > 0
+    }
+  })
+  if (list.sort === 'default') return result
+  return result.sort((a, b) => {
+    const ip = () => collator.compare(a.ip, b.ip)
+    switch (list.sort) {
+      case 'speed':
+        return b.downloadSpeed + b.uploadSpeed - (a.downloadSpeed + a.uploadSpeed) || ip()
+      case 'bytes':
+        return b.download + b.upload - (a.download + a.upload) || ip()
+      case 'sessions':
+        return b.connections.length - a.connections.length || ip()
+      case 'name':
+        return collator.compare(deviceName(a.ip) || a.ip, deviceName(b.ip) || b.ip) || ip()
+      default:
+        return ip()
+    }
+  })
+})
 const matches = computed(() => {
   const items = current.value?.connections ?? []
   if (!term.value) return items
@@ -313,14 +419,42 @@ const go = (n: number) => {
   page.value = n
   container.value?.scrollTo(0, 0)
 }
-const choose = (ip: string) => {
-  selected.value = ip
-  query.value = ''
-  go(1)
+const restore = async () => {
+  if (list.page > pages.value) list.page = pages.value
+  await nextTick()
+  container.value?.scrollTo(0, list.offset)
 }
-watch(query, () => go(1))
+const remember = () => {
+  if (!selected.value) list.offset = container.value?.scrollTop ?? 0
+}
+const choose = (ip: string) => {
+  remember()
+  detailPage.value = 1
+  detailQuery.value = ''
+  selected.value = ip
+  if (ip) go(1)
+  else void restore()
+}
+onMounted(restore)
+onBeforeRouteLeave(() => {
+  if (live.value) return
+  remember()
+  saveDeviceList(list)
+})
+watch([() => list.query, () => list.filter, () => list.sort], () => {
+  list.offset = 0
+  go(1)
+})
+watch(detailQuery, () => {
+  if (selected.value) go(1)
+})
 watch(pages, (n) => {
   if (page.value > n) go(n)
 })
-watch([activeBackend, live], () => choose(''))
+watch([activeBackend, live], () => {
+  selected.value = ''
+  detailQuery.value = ''
+  Object.assign(list, newDeviceList())
+  go(1)
+})
 </script>
