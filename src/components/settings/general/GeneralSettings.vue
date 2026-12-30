@@ -162,6 +162,13 @@
           :clearable="true"
         />
       </SettingItem>
+      <p
+        v-if="isVisibleGeoipCountryDatabaseURL || isVisibleGeoipASNDatabaseURL"
+        class="text-base-content/70 px-4 py-3 text-xs leading-5"
+        data-testid="geoip-cache-hint"
+      >
+        {{ $t('geoipCacheHint') }}
+      </p>
     </div>
   </template>
 

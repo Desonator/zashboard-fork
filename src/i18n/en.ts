@@ -180,6 +180,8 @@ const en = {
   geoip: 'GeoIP',
   geoipCountryDatabaseURL: 'GeoIP country database URL',
   geoipASNDatabaseURL: 'GeoIP ASN database URL',
+  geoipCacheHint:
+    'Country and ASN databases are cached in this browser. If you clear site data, the browser downloads them again the next time you use GeoIP.',
   geoipDatabaseURLTip:
     'Used to resolve the GeoIP info (country / ASN) of connection IPs locally. The mmdb is loaded from this URL and cached in the browser. Leave empty to use the default.',
   inboundUser: 'Inbound user',

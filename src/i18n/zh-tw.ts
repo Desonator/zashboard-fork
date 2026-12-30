@@ -177,6 +177,8 @@ const zhTW: LANG_MESSAGE = {
   geoip: '歸屬資訊',
   geoipCountryDatabaseURL: 'GeoIP 國家庫地址',
   geoipASNDatabaseURL: 'GeoIP ASN 庫地址',
+  geoipCacheHint:
+    'GeoIP 國家和 ASN 資料庫快取在目前的瀏覽器中。清除網站資料後，下次使用 GeoIP 時會重新下載。',
   geoipDatabaseURLTip:
     '用於本地解析連線 IP 的歸屬資訊(國家 / ASN),從該地址載入 mmdb 並快取在瀏覽器中。留空則使用預設地址。',
   inboundUser: '入站用戶',

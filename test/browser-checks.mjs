@@ -93,6 +93,16 @@ try {
       "const timeout=document.querySelector('[data-testid=browser-timeout]');timeout.value='3';timeout.dispatchEvent(new Event('change',{bubbles:true}))",
     )
     await until("localStorage.getItem('config/browser-timeout')==='3'")
+    await p.evaluate("location.hash='/settings?section=generalSettings'")
+    const hint = "document.querySelector('[data-testid=geoip-cache-hint]')"
+    await until(hint + "?.innerText.includes('в кэше этого браузера')")
+    assert.ok(
+      await p.evaluate(
+        '(() => { const el = ' +
+          hint +
+          '; const r = el.getBoundingClientRect(); return r.height > 0 && r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth })()',
+      ),
+    )
     assert.deepEqual(await p.evaluate('databases'), [])
     await p.evaluate("location.hash='/connections'")
     await until('databases.length >= 2')

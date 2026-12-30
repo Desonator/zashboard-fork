@@ -184,6 +184,8 @@ const ru: LANG_MESSAGE = {
   geoip: 'GeoIP',
   geoipCountryDatabaseURL: 'URL базы стран GeoIP',
   geoipASNDatabaseURL: 'URL базы ASN GeoIP',
+  geoipCacheHint:
+    'Базы GeoIP для стран и ASN хранятся в кэше этого браузера. После очистки данных сайта браузер загрузит их снова при следующем использовании GeoIP.',
   geoipDatabaseURLTip:
     'Используется для локального определения информации GeoIP (страна / ASN) для IP-адресов соединений. Файл mmdb загружается по этому адресу и кэшируется в браузере. Оставьте пустым для значения по умолчанию.',
   inboundUser: 'Входящий пользователь',

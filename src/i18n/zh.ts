@@ -176,6 +176,8 @@ const zh: LANG_MESSAGE = {
   geoip: '归属信息',
   geoipCountryDatabaseURL: 'GeoIP 国家库地址',
   geoipASNDatabaseURL: 'GeoIP ASN 库地址',
+  geoipCacheHint:
+    'GeoIP 国家和 ASN 数据库缓存在当前浏览器中。清除网站数据后，下次使用 GeoIP 时会重新下载。',
   geoipDatabaseURLTip:
     '用于本地解析连接 IP 的归属信息(国家 / ASN),从该地址加载 mmdb 并缓存在浏览器中。留空则使用默认地址。',
   inboundUser: '入站用户',
