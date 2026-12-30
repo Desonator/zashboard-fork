@@ -36,11 +36,14 @@ export const smartUsage = (
 
 // The last attempt and sampling eligibility are independent on Prizrak.
 // Use only the exact group test URL. The global history can refer to another target.
-export const smartProbes = (node: Pick<Proxy, 'extra'> | undefined, url: string) => {
-  const record = node?.extra?.[url]
-  const samples = Array.isArray(record?.history)
+const validSamples = (record?: NonNullable<Proxy['extra']>[string]) =>
+  Array.isArray(record?.history)
     ? record.history.slice(-60).filter((entry) => Number.isFinite(entry?.delay) && entry.delay >= 0)
     : []
+
+export const smartProbes = (node: Pick<Proxy, 'extra'> | undefined, url: string) => {
+  const record = node?.extra?.[url]
+  const samples = validSamples(record)
   const passed = samples
     .map((s) => s.delay)
     .filter((delay) => delay > 0)
@@ -53,5 +56,43 @@ export const smartProbes = (node: Pick<Proxy, 'extra'> | undefined, url: string)
     success: samples.length ? Math.round((100 * passed.length) / samples.length) : undefined,
     median: quantile(0.5),
     p95: quantile(0.95),
+  }
+}
+
+const windowStats = (delays: number[]) => {
+  const passed = delays.filter((delay) => delay > 0).sort((a, b) => a - b)
+  return {
+    success: delays.length ? Math.round((100 * passed.length) / delays.length) : undefined,
+    median: passed.length ? passed[Math.ceil(passed.length / 2) - 1] : undefined,
+  }
+}
+
+// Pair attempts by position within each member's URL history, not by wall time.
+export const smartGroupTrend = (
+  names: readonly string[],
+  proxies: Record<string, Pick<Proxy, 'extra'>>,
+  url: string,
+) => {
+  const members = new Set(names.filter((name) => typeof name === 'string' && name))
+  const recent: number[] = []
+  const before: number[] = []
+  const after: number[] = []
+  let covered = 0
+  for (const name of members) {
+    const samples = validSamples(proxies[name]?.extra?.[url])
+    if (samples.length) covered++
+    for (const sample of samples.slice(-5)) recent.push(sample.delay)
+    if (samples.length < 10) continue
+    for (const sample of samples.slice(-10, -5)) before.push(sample.delay)
+    for (const sample of samples.slice(-5)) after.push(sample.delay)
+  }
+  return {
+    members: members.size,
+    covered,
+    attempts: recent.length,
+    recent: windowStats(recent),
+    paired: after.length / 5,
+    before: windowStats(before),
+    after: windowStats(after),
   }
 }

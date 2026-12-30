@@ -11,11 +11,15 @@ const forbidden = []
 const group = 'Group-000'
 const node = 'Node-001 🇭🇰'
 const mock = await createMockServer({
-  groups: 2,
+  groups: 3,
   nodes: 3,
   connections: 2,
   beforeRequest(req, res, path) {
-    if (!['GET', 'OPTIONS', 'HEAD'].includes(req.method) || path.endsWith('/delay'))
+    if (
+      !['GET', 'OPTIONS', 'HEAD'].includes(req.method) ||
+      path.endsWith('/delay') ||
+      path.includes('/healthcheck')
+    )
       forbidden.push([req.method, path])
     if (path !== '/group/weights') return false
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' })
@@ -39,6 +43,17 @@ Object.assign(mock.proxies[group], {
 })
 Object.assign(mock.proxies['Group-001'], { type: 'Smart', all: [] })
 const url = mock.proxies[group].testUrl
+const second = mock.nodeNames[0]
+const longGroup = 'Smart-' + 'LongName'.repeat(12)
+mock.proxies[longGroup] = { ...mock.proxies['Group-002'], name: longGroup }
+delete mock.proxies['Group-002']
+Object.assign(mock.proxies[longGroup], { type: 'Smart', all: [second], testUrl: url })
+mock.proxies[second].extra[url] = {
+  history: [10, 20, 30, 40, 50, 0, 60, 80, 100, 0].map((delay) => ({
+    delay,
+    time: new Date().toISOString(),
+  })),
+}
 mock.proxies[node].extra[url] = {
   alive: true,
   history: [25, 40, 50, 0].map((delay) => ({ delay, time: new Date().toISOString() })),
@@ -97,6 +112,27 @@ try {
       assert.equal(
         await page.evaluate("document.querySelectorAll('[data-testid=probe-trend] span').length"),
         4,
+      )
+      await page.evaluate(
+        "document.querySelector('[data-testid=smart-comparison] summary').click()",
+      )
+      await until(
+        "document.querySelectorAll('[data-testid=smart-window]').length===2 && !!document.querySelector('[data-testid=smart-target-warning]')",
+        'comparison missing',
+      )
+      assert.match(await read('smart-success-trend'), /100% → 60%/)
+      assert.match(await read('smart-delay-trend'), /30 ms → 80 ms/)
+      assert.ok(await read('smart-short'))
+      await page.evaluate(
+        `(()=>{const el=document.querySelector('[data-testid=smart-comparison] select');el.value='${longGroup}';el.dispatchEvent(new Event('change',{bubbles:true}))})()`,
+      )
+      await until(
+        "!document.querySelector('[data-testid=smart-target-warning]') && document.querySelectorAll('[data-testid=smart-success-trend]').length===2",
+        'same target group without weights',
+      )
+      assert.match(
+        await page.evaluate("document.querySelectorAll('[data-testid=smart-window]')[1].innerText"),
+        /100% → 60%/,
       )
       assert.ok(
         await page.evaluate(

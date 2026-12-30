@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { smartProbes, smartUsage } from '../src/helper/smart-analytics.ts'
+import { smartGroupTrend, smartProbes, smartUsage } from '../src/helper/smart-analytics.ts'
 
 const row = (id, ...chains) => ({ id, chains, download: 30, upload: 10 })
 const active = [
@@ -52,4 +52,36 @@ assert.equal(failed.success, 0)
 assert.equal(failed.p95, undefined)
 console.log(
   'Smart: nested membership, ambiguity, deduplication, exact URL, bounded samples and percentiles passed',
+)
+
+const probes = (...values) => ({
+  extra: { target: { history: values.map((delay) => ({ delay })) } },
+})
+const trend = smartGroupTrend(
+  ['slow', 'slow', 'new', 'down', 'missing'],
+  {
+    slow: probes(999, 10, 20, 30, 40, 50, 100, 200, 300, 0, 0),
+    new: probes(1, 1, 1, 1, 1, 1, 1, 1, 1),
+    down: probes(...Array(10).fill(0)),
+  },
+  'target',
+)
+assert.equal(trend.members, 4)
+assert.equal(trend.covered, 3)
+assert.equal(trend.attempts, 15)
+assert.deepEqual(trend.recent, { success: 53, median: 1 })
+assert.equal(trend.paired, 2)
+assert.deepEqual(trend.before, { success: 50, median: 30 })
+assert.deepEqual(trend.after, { success: 30, median: 200 })
+assert.equal(
+  smartGroupTrend(['n'], { n: probes(...Array(10).fill(0)) }, 'target').after.median,
+  undefined,
+)
+assert.equal(
+  smartGroupTrend(['n'], { n: probes(...Array(10).fill(0)) }, 'other').after.success,
+  undefined,
+)
+assert.equal(smartGroupTrend([], {}, 'target').paired, 0)
+console.log(
+  'Smart trends: paired windows, duplicates, partial coverage, failures and URL isolation',
 )

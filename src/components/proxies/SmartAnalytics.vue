@@ -60,6 +60,81 @@
         {{ t(notice) }}
       </p>
     </div>
+    <details
+      class="bg-base-200 rounded-lg p-3 text-xs"
+      data-testid="smart-comparison"
+      @toggle="compareOpen = ($event.target as HTMLDetailsElement).open"
+    >
+      <summary class="text-primary cursor-pointer font-medium">{{ t('smartCompare') }}</summary>
+      <div
+        v-if="compareOpen"
+        class="mt-2 space-y-2"
+      >
+        <select
+          v-if="others.length"
+          v-model="peer"
+          :aria-label="t('smartCompare')"
+          class="select select-sm w-full min-w-0"
+        >
+          <option
+            v-for="name in others"
+            :key="name"
+            :value="name"
+          >
+            {{ name }}
+          </option>
+        </select>
+        <p
+          v-if="peer && getTestUrl(peer) !== getTestUrl(group)"
+          class="text-warning"
+          data-testid="smart-target-warning"
+        >
+          {{ t('smartDifferentTarget') }}
+        </p>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <div
+            v-for="entry in comparison"
+            :key="entry.name"
+            data-testid="smart-window"
+            class="bg-base-100 min-w-0 space-y-1 rounded-lg p-2 tabular-nums"
+          >
+            <p class="font-semibold break-all">{{ entry.name }}</p>
+            <p>{{ t('smartCoverage') }} · {{ entry.covered }} / {{ entry.members }}</p>
+            <p>{{ t('smartRecent') }} · {{ entry.attempts }}</p>
+            <p>
+              {{ t('smartSuccess') }} · {{ percent(entry.recent.success) }} · P50
+              {{ ms(entry.recent.median) }}
+            </p>
+            <div class="border-base-content/10 mt-2 border-t pt-2">
+              <template v-if="entry.paired">
+                <p>{{ t('smartPaired') }} · {{ entry.paired }} / {{ entry.members }}</p>
+                <p
+                  class="mt-1"
+                  data-testid="smart-success-trend"
+                >
+                  {{ t('smartSuccess') }} · {{ percent(entry.before.success) }} →
+                  {{ percent(entry.after.success) }}
+                </p>
+                <p
+                  class="mt-1"
+                  data-testid="smart-delay-trend"
+                >
+                  P50 · {{ ms(entry.before.median) }} → {{ ms(entry.after.median) }}
+                </p>
+              </template>
+              <p
+                v-else
+                class="text-base-content/70"
+                data-testid="smart-short"
+              >
+                {{ t('smartShortHistory') }}
+              </p>
+            </div>
+          </div>
+        </div>
+        <p class="text-base-content/70 leading-relaxed">{{ t('smartWindowHint') }}</p>
+      </div>
+    </details>
     <div
       v-if="!rows.length"
       class="p-4 text-center"
@@ -231,7 +306,7 @@ import {
   smartWeightsMap,
   smartWeightUpdatedAt,
 } from '@/assembly/proxies'
-import { smartProbes, smartUsage } from '@/helper/smart-analytics'
+import { smartGroupTrend, smartProbes, smartUsage } from '@/helper/smart-analytics'
 import { prettyBytesHelper } from '@/helper/utils'
 
 const { t } = useI18n()
@@ -242,6 +317,26 @@ const groups = computed(() =>
   ),
 )
 const group = ref('')
+const compareOpen = ref(false)
+const others = computed(() => groups.value.filter((name) => name !== group.value))
+const peer = ref('')
+watch(
+  others,
+  (names) => {
+    if (!names.includes(peer.value)) peer.value = names[0] ?? ''
+  },
+  { immediate: true },
+)
+const percent = (value?: number) => (value === undefined ? '—' : value + '%')
+const comparison = computed(() =>
+  [group.value, peer.value].filter(Boolean).map((name) => {
+    const all = proxyMap.value[name]?.all
+    return {
+      name,
+      ...smartGroupTrend(Array.isArray(all) ? all : [], proxyMap.value, getTestUrl(name)),
+    }
+  }),
+)
 const query = ref('')
 const sort = ref('weight')
 const expanded = ref('')
