@@ -1,5 +1,7 @@
 import { can } from '@/assembly/backend'
+import { activeConnections, closedConnections } from '@/assembly/connections'
 import { IPV6_TEST_URL, PROXY_TYPE, TEST_URL } from '@/constant'
+import { inspectClashEgress, observedClashEgress } from '@/helper/clash-egress'
 import { countSmartGroups } from '@/helper/clash-runtime'
 import { walkProxyChain } from '@/helper/proxy-chain'
 import { latestNodeHealth, normalizeExpectedStatus, readProxyHealth } from '@/helper/proxy-health'
@@ -55,6 +57,73 @@ export const getProxyHealthForUrl = (proxyName: string, url?: string, providerNa
   return readProxyHealth(node, url)
 }
 
+// Lazy, shared across cards. Only a reported proxy exit with return traffic
+// identifies a working route. A Smart weight or the first member does not.
+const recentRoutes = computed(() => {
+  const routes = new Map<string, { time: number; chain: string[] }>()
+  for (const flows of [activeConnections.value, closedConnections.value]) {
+    for (const flow of flows) {
+      if (
+        !('metadata' in flow) ||
+        !(flow.download > 0) ||
+        !Array.isArray(flow.chains) ||
+        flow.chains.length < 2
+      )
+        continue
+      const { exit } = observedClashEgress(flow, proxyMap.value)
+      // The stream may arrive before the provider list. Recheck only the
+      // reported leaf, without changing the saved connection classification.
+      if (
+        exit.kind !== 'proxy' &&
+        (exit.kind !== 'unknown' ||
+          inspectClashEgress(flow.chains, proxyMap.value).kind !== 'proxy')
+      )
+        continue
+      const time = typeof flow.start === 'number' ? flow.start : Date.parse(flow.start)
+      if (!Number.isFinite(time)) continue
+      for (let i = 1; i < flow.chains.length; i++) {
+        const name = flow.chains[i]
+        if (time > (routes.get(name)?.time ?? 0)) routes.set(name, { time, chain: flow.chains })
+      }
+    }
+  }
+  return routes
+})
+
+export const groupLatencyTarget = (group: Proxy) => {
+  const selected = group.fixed || group.now
+  if (group.type.toLowerCase() === PROXY_TYPE.Smart) return group.name
+  return selected && group.all?.includes(selected) ? selected : group.name
+}
+
+const latencyEndpoint = (name: string, parent: string) => {
+  const nodes = proxyMap.value
+  if (!nodes[name]?.all) return nodes[name]?.now ? undefined : nodes[name]
+  const seen = new Set<string>()
+  let current = name
+  while (current && Object.hasOwn(nodes, current) && !seen.has(current)) {
+    const node = nodes[current]
+    if (!node.all) return node.now ? undefined : node
+    seen.add(current)
+    const target = node.fixed || node.now
+    if (target && node.all.includes(target)) {
+      current = target
+      continue
+    }
+    if (node.fixed) return
+    // For an automatic group, prefer the route through this particular
+    // parent over a newer connection from another policy sharing the group.
+    const routes = recentRoutes.value
+    const outer = routes.get(parent)?.chain
+    const branch = outer?.includes(name) ? outer : routes.get(name)?.chain
+    const chain = branch?.includes(current) ? branch : routes.get(current)?.chain
+    if (!chain) return
+    const member = chain[chain.indexOf(current) - 1]
+    if (!member || !node.all.includes(member)) return
+    current = member
+  }
+}
+
 const resolveHealth = (
   proxyName: string,
   groupName: string | undefined,
@@ -63,13 +132,16 @@ const resolveHealth = (
 ) => {
   if (independentLatencyTest && can('independentLatency') && (groupName || providerName)) {
     const group = groupName ? proxyMap.value[groupName] : undefined
-    if (followSelection && group && !group.testUrl && !providerName) {
-      const selected = getNowProxyNodeName(proxyName)
-      const node = proxyMap.value[selected]
-      // Unresolved Smart choices, missing members and cyclic groups have no known endpoint.
-      if (node && !node.all && !node.now) {
+    if (
+      followSelection &&
+      group &&
+      !providerName &&
+      (!group.testUrl || proxyMap.value[proxyName]?.all)
+    ) {
+      const node = latencyEndpoint(proxyName, group.name)
+      if (node) {
         const sample = latestNodeHealth(node, IPV6_TEST_URL)
-        if (sample.lastAttempt) return { ...sample, sourceNode: selected }
+        if (sample.lastAttempt) return { ...sample, sourceNode: node.name }
       }
     }
     return getProxyHealthForUrl(proxyName, getTestUrl(groupName, providerName), providerName)

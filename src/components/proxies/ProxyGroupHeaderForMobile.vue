@@ -10,7 +10,10 @@
       class="text-base-content/40 flex min-w-0 items-center gap-2 truncate text-[11px]"
       :class="proxyGroup.icon && 'pr-12'"
     >
-      <span class="shrink-0 tracking-wider whitespace-nowrap uppercase tabular-nums" :title="t('healthCountTip')">
+      <span
+        class="shrink-0 tracking-wider whitespace-nowrap uppercase tabular-nums"
+        :title="t('healthCountTip')"
+      >
         {{ proxyGroup.type }} · {{ proxiesCount }}
       </span>
       <ProxyGroupFilter
@@ -62,7 +65,7 @@ import { useKeyboardShortcuts } from '@/composables/use-keyboard'
 import { KEYBOARD_SHORTCUT_ACTION } from '@/helper/keyboard'
 import { getDownloadSpeedByProxyGroup } from '@/helper/proxy-group-traffic'
 import { isHiddenGroup } from '@/helper'
-import { proxyMap } from '@/assembly/proxies'
+import { groupLatencyTarget, proxyMap } from '@/assembly/proxies'
 import { useTooltip } from '@/composables/use-tooltip'
 import { prettyBytesHelper } from '@/helper/utils'
 import { manageHiddenGroup, twoColumnProxyGroup } from '@/store/settings'
@@ -90,9 +93,7 @@ const { t } = useI18n()
 const { getShortcutKey } = useKeyboardShortcuts()
 const { showTip } = useTooltip()
 const proxyGroup = computed(() => proxyMap.value[props.name])
-const latencyProxyName = computed(() =>
-  proxyGroup.value.type.toLowerCase() === 'smart' ? proxyGroup.value.name : proxyGroup.value.now,
-)
+const latencyProxyName = computed(() => groupLatencyTarget(proxyGroup.value))
 
 const downloadTotal = computed(() => getDownloadSpeedByProxyGroup(props.name))
 

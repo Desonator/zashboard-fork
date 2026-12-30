@@ -47,7 +47,7 @@ import { isHiddenGroup } from '@/helper'
 import { checkTruncation } from '@/helper/tooltip'
 import { useTooltip } from '@/composables/use-tooltip'
 import { prettyBytesHelper } from '@/helper/utils'
-import { proxyMap } from '@/assembly/proxies'
+import { groupLatencyTarget, proxyMap } from '@/assembly/proxies'
 import { manageHiddenGroup, proxyGroupIconMargin, proxyGroupIconSize } from '@/store/settings'
 import { twMerge } from 'tailwind-merge'
 import { computed } from 'vue'
@@ -72,9 +72,7 @@ const { t } = useI18n()
 const { getShortcutKey } = useKeyboardShortcuts()
 const { showTip } = useTooltip()
 const proxyGroup = computed(() => proxyMap.value[props.name])
-const latencyProxyName = computed(() =>
-  proxyGroup.value.type.toLowerCase() === 'smart' ? proxyGroup.value.name : proxyGroup.value.now,
-)
+const latencyProxyName = computed(() => groupLatencyTarget(proxyGroup.value))
 
 const downloadTotal = computed(() => getDownloadSpeedByProxyGroup(props.name))
 

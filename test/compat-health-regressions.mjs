@@ -510,6 +510,85 @@ try {
     'stale selected server in details',
   )
   assert.equal((await groupInfo(selector)).cards.filter((c) => c.state === 'failed').length, 2)
+  // Selector -> Fallback -> automatic Smart. The first candidate is not the exit.
+  Object.assign(mock.proxies[fallback], { now: smart, all: [smart] })
+  Object.assign(mock.proxies[smart], { all: [next, selected], fixed: '' })
+  mock.proxies[selector].testUrl = otherURL
+  const flow = (id, exit, age) => ({
+    id,
+    chains: [exit, smart, fallback, selector],
+    start: new Date(Date.now() - age).toISOString(),
+    metadata: {
+      network: 'tcp',
+      type: 'HTTP',
+      sourceIP: '192.168.1.2',
+      destinationIP: '1.1.1.1',
+      sourcePort: '10001',
+      destinationPort: '443',
+      host: 'example.test',
+    },
+    rule: 'Match',
+    rulePayload: '',
+    download: 100,
+    upload: 20,
+  })
+  mock.activeConnections.push(flow('recent', selected, 1000), flow('older', next, 5000))
+  const refresh = () => page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await refresh()
+  const detailsShow = (name) =>
+    page.evaluate(
+      `document.querySelector('[data-testid=probe-details]')?.innerText.includes(${JSON.stringify(name)})`,
+    )
+  await until(
+    () => detailsShow(selected),
+    'automatic Smart did not resolve the most recent exit',
+    4500,
+  )
+  await until(
+    async () => (await groupInfo(selector)).cards.filter((c) => c.value === '65').length === 3,
+    'nested cards disagree',
+  )
+  const headerValue = () =>
+    page.evaluate(
+      `document.querySelector('${section} .collapse-motion-header .latency-tag')?.innerText.trim()`,
+    )
+  await until(async () => (await headerValue()) === '65', 'header missing nested delay')
+  // A different policy uses the same Smart group more recently.
+  mock.activeConnections.push({
+    ...flow('other-policy', next, 100),
+    chains: [next, smart, groups[6]],
+  })
+  await until(
+    async () =>
+      await page.evaluate(
+        `document.querySelector('[data-group-name=${smart}] .collapse-motion-header .latency-tag')?.dataset.healthState==='failed'`,
+      ),
+    'smart header did not follow newer traffic',
+  )
+  assert.equal(await headerValue(), '65', 'unrelated policy overrode the VPN route')
+  const phone = await browser.newPage({ width: 360, height: 780, mobile: true })
+  try {
+    await phone.goto(assets.url + '?nested-mobile=1#/proxies')
+    await until(
+      () =>
+        phone.evaluate(
+          `document.querySelector('${section} .latency-tag')?.innerText.trim()==='65'`,
+        ),
+      'mobile header missing nested delay',
+    )
+  } finally {
+    await phone.close()
+  }
+  mock.activeConnections.length = 0
+  mock.proxies[smart].fixed = next
+  await refresh()
+  await until(() => detailsShow(next), 'manual pin must win over an observed exit')
+  mock.proxies[smart].fixed = ''
+  await refresh()
+  await until(() => detailsShow(selected), 'most recent closed connection lost')
+  Object.assign(mock.proxies[smart], { now: fallback, all: [fallback] })
+  await refresh()
+  await until(async () => !(await detailsShow(selected)), 'cycle reused a stale exit')
   assert.equal(probeRequests(selectorStart).length, 0)
 } finally {
   await page.close()
