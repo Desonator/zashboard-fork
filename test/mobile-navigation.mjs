@@ -70,6 +70,11 @@ try {
     viewport: { width: 1440, height: 800 },
     settings: { [key]: '["rules"]' },
   })
+  const routes = await desktop.evaluate(
+    "Array.from(document.querySelectorAll('[data-nav-key]'), el => el.dataset.navKey)",
+  )
+  const start = routes.indexOf('connections')
+  assert.deepEqual(routes.slice(start, start + 3), ['connections', 'devices', 'logs'])
   await desktop.evaluate("document.querySelector('[data-nav-key=devices]').click()")
   assert.equal(await desktop.evaluate("!!document.querySelector('.tab-bar')"), false)
   await desktop.close()

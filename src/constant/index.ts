@@ -248,10 +248,10 @@ export enum ROUTE_NAME {
   overview = 'overview',
   proxies = 'proxies',
   connections = 'connections',
+  devices = 'devices',
   logs = 'logs',
   rules = 'rules',
   settings = 'settings',
-  devices = 'devices',
   setup = 'setup',
 }
 
