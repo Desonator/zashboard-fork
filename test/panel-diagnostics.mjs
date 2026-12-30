@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { streamSnapshot, trackChannel } from '../src/helper/stream-diagnostics.ts'
-import { sleep, waitFor } from './lib/cdp.mjs'
+import { waitFor } from './lib/cdp.mjs'
 import { startHarness } from './lib/harness.mjs'
 import { createMockDaeServer } from './mock-dae-server.mjs'
 
@@ -38,16 +38,30 @@ try {
       await p.evaluate(el + '.click()')
     }
     await p.evaluate(`sessionStorage.setItem('private-key','private-session')
- location.hash='/settings?section=backendSettings'
+ location.hash='/devices'
  window.downloads=[]
  const orig=URL.createObjectURL
  URL.createObjectURL=blob=>{if(blob.type==='application/json')blob.text().then(text=>downloads.push(text));return orig(blob)}
  document.addEventListener('click',e=>{if(e.target.download)e.preventDefault()},true)`)
-    await until("!!document.querySelector('[data-testid=diag-open]')")
-    await sleep(1400)
-    const before = h.mock.streamPaths()
+    // The report is a snapshot. Confirm the panel has consumed real frames
+    // before capturing it, even when Chrome starts slowly under load.
+    await until("!!document.querySelector('[data-testid=device-card]')")
+    assert.notEqual(
+      await waitFor(
+        () =>
+          ['/connections', '/logs', '/traffic', '/memory'].every((path) =>
+            h.mock.streamPaths().includes(path),
+          ),
+        { timeout: 6000 },
+      ),
+      null,
+    )
     h.mock.sendStreamFrame('/logs', JSON.stringify({ type: 'info', payload: 'private-payload' }))
-    await sleep(600)
+    await p.evaluate("location.hash='/logs'")
+    await until("document.body.innerText.includes('private-payload')")
+    await p.evaluate("location.hash='/settings?section=backendSettings'")
+    await until("!!document.querySelector('[data-testid=diag-open]')")
+    const before = h.mock.streamPaths()
     await click('open')
     const report = () =>
       p.evaluate("JSON.parse(document.querySelector('[data-testid=diag-json]').textContent)")
