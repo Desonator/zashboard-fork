@@ -224,6 +224,19 @@ export const ipCheckSecondaryAPI = useStorage<IP_INFO_API>(
   'config/ip-check-secondary-api',
   IP_INFO_API.IPSB,
 )
+const browserOption = (key: string, choices: number[], fallback: number) => {
+  const stored = useStorage(key, fallback)
+  return computed({
+    get: () => (choices.includes(stored.value) ? stored.value : fallback),
+    set: (value: number) => {
+      if (choices.includes(value)) stored.value = value
+    },
+  })
+}
+export const browserRoundOptions = [1, 3, 5, 10]
+export const browserTimeoutOptions = [1, 3, 5, 10, 15]
+export const browserRounds = browserOption('config/browser-rounds', browserRoundOptions, 10)
+export const browserTimeout = browserOption('config/browser-timeout', browserTimeoutOptions, 5)
 export const autoConnectionCheck = useStorage('config/auto-connection-check', true)
 export const showStatisticsWhenSidebarCollapsed = useStorage(
   'config/show-statistics-when-sidebar-collapsed',

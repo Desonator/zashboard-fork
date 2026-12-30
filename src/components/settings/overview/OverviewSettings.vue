@@ -34,6 +34,48 @@
             type="checkbox"
           />
         </SettingItem>
+        <SettingItem :setting-key="k.browserRounds">
+          <label
+            for="browser-rounds"
+            class="setting-item-label"
+            >{{ $t('browserRounds') }}</label
+          >
+          <select
+            v-model.number="browserRounds"
+            id="browser-rounds"
+            data-testid="browser-rounds"
+            class="select select-sm w-20 shrink-0"
+          >
+            <option
+              v-for="n in browserRoundOptions"
+              :key="n"
+              :value="n"
+            >
+              {{ n }}
+            </option>
+          </select>
+        </SettingItem>
+        <SettingItem :setting-key="k.browserTimeout">
+          <label
+            for="browser-timeout"
+            class="setting-item-label"
+            >{{ $t('browserTimeout') }}</label
+          >
+          <select
+            v-model.number="browserTimeout"
+            id="browser-timeout"
+            data-testid="browser-timeout"
+            class="select select-sm w-20 shrink-0"
+          >
+            <option
+              v-for="n in browserTimeoutOptions"
+              :key="n"
+              :value="n"
+            >
+              {{ n }}
+            </option>
+          </select>
+        </SettingItem>
       </div>
     </template>
 
@@ -75,6 +117,10 @@ import { OVERVIEW_ITEM_KEYS } from '@/config/settings-items'
 import { isMiddleScreen } from '@/helper/utils'
 import {
   autoConnectionCheck,
+  browserRounds,
+  browserTimeout,
+  browserRoundOptions,
+  browserTimeoutOptions,
   autoIPCheck,
   numberOfChartsInSidebar,
   showStatisticsWhenSidebarCollapsed,
@@ -93,8 +139,14 @@ const isVisibleSidebarCharts = useIsSettingVisible(k.numberOfChartsInSidebar)
 const hasVisibleCardsLayout = computed(
   () => isVisibleSplitOverview.value || !splitOverviewPage.value,
 )
+const showRounds = useIsSettingVisible(k.browserRounds)
+const showTimeout = useIsSettingVisible(k.browserTimeout)
 const hasVisibleStartupChecks = computed(
-  () => isVisibleIPCheck.value || isVisibleConnectionCheck.value,
+  () =>
+    isVisibleIPCheck.value ||
+    isVisibleConnectionCheck.value ||
+    showRounds.value ||
+    showTimeout.value,
 )
 const hasVisibleDesktopSidebar = computed(
   () => !isMiddleScreen.value && (isVisibleSidebarStatistics.value || isVisibleSidebarCharts.value),

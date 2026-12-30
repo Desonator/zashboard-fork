@@ -264,6 +264,16 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         section: 'settingsSectionStartupChecks',
       },
       {
+        key: `${SETTINGS_MENU_KEY.overview}.browserRounds`,
+        label: 'browserRounds',
+        section: 'settingsSectionStartupChecks',
+      },
+      {
+        key: `${SETTINGS_MENU_KEY.overview}.browserTimeout`,
+        label: 'browserTimeout',
+        section: 'settingsSectionStartupChecks',
+      },
+      {
         key: `${SETTINGS_MENU_KEY.overview}.showStatisticsWhenSidebarCollapsed`,
         label: 'showStatisticsWhenSidebarCollapsed',
         section: 'settingsSectionDesktopSidebar',

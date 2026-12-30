@@ -7,6 +7,8 @@
       <button
         class="btn btn-ghost btn-xs btn-circle"
         :disabled="isTesting"
+        data-testid="browser-latency"
+        :aria-label="$t('latency')"
         @click="getLatency"
       >
         <BoltIcon
@@ -28,7 +30,7 @@
           }}</span>
           <LatencyChart
             :data="item.values"
-            :rounds="ROUNDS"
+            :rounds="rounds"
             class="min-w-0 flex-1"
           />
         </div>
@@ -62,12 +64,14 @@ import {
 } from '@/api/latency'
 import { baiduLatency, cloudflareLatency, githubLatency, youtubeLatency } from '@/helper/overview'
 import { getColorForLatency } from '@/helper'
-import { autoConnectionCheck } from '@/store/settings'
+import { activeBackend } from '@/store/setup'
+import { autoConnectionCheck, browserRounds, browserTimeout } from '@/store/settings'
 import { BoltIcon } from '@heroicons/vue/24/outline'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import LatencyChart from './LatencyChart.vue'
 
-const ROUNDS = 10
+const rounds = ref(baiduLatency.value.length || browserRounds.value)
+let current: AbortController | undefined
 
 const targets = [
   { name: 'Baidu', ref: baiduLatency, api: getBaiduLatencyAPI },
@@ -95,23 +99,46 @@ const latencyItems = computed(() =>
 
 const getLatency = async () => {
   if (isTesting.value) return
+  const controller = new AbortController()
+  current = controller
+  rounds.value = browserRounds.value
+  const timeout = browserTimeout.value * 1000
   isTesting.value = true
   targets.forEach((t) => (t.ref.value = []))
 
   try {
     await Promise.all(
       targets.map(async (t) => {
-        for (let i = 0; i < ROUNDS; i++) {
-          const res = await t.api()
-          t.ref.value = [...t.ref.value, Math.round(res)]
+        for (let i = 0; i < rounds.value; i++) {
+          const res = await t.api(controller.signal, timeout)
+          if (controller.signal.aborted) return
+          t.ref.value = [...t.ref.value, res]
         }
       }),
     )
   } finally {
-    isTesting.value = false
+    if (current === controller) {
+      isTesting.value = false
+      current = undefined
+    }
   }
 }
 
+const cancel = () => {
+  if (!current) return
+  current.abort()
+  current = undefined
+  isTesting.value = false
+  targets.forEach((t) => (t.ref.value = []))
+}
+onBeforeUnmount(cancel)
+watch(activeBackend, cancel, { flush: 'sync' })
+watch(autoConnectionCheck, (enabled) => {
+  if (!enabled) cancel()
+})
+watch(browserRounds, (n) => {
+  if (!isTesting.value && !baiduLatency.value.length) rounds.value = n
+})
 onMounted(() => {
   if (autoConnectionCheck.value && targets.every((t) => t.ref.value.length === 0)) {
     getLatency()

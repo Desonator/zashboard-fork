@@ -1,5 +1,9 @@
 <template>
   <div class="network-card base-container w-full p-4">
+    <h2 class="font-semibold">{{ $t('browserChecks') }}</h2>
+    <p class="text-base-content/70 mt-1 mb-3 text-xs">
+      {{ $t('browserHint', { count: browserRounds * 4, timeout: browserTimeout }) }}
+    </p>
     <div class="network-card-grid grid grid-cols-1 gap-3">
       <ConnectionStatus />
       <IPCheck />
@@ -8,6 +12,7 @@
 </template>
 
 <script setup lang="ts">
+import { browserRounds, browserTimeout } from '@/store/settings'
 import ConnectionStatus from '@/components/overview/ConnectionStatus.vue'
 import IPCheck from '@/components/overview/IPCheck.vue'
 </script>

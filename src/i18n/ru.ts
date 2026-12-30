@@ -369,8 +369,8 @@ const ru: LANG_MESSAGE = {
   normal: 'Нормальный',
   large: 'Большой',
 
-  autoIPCheckWhenStart: 'Автоматическая проверка IP при запуске',
-  autoConnectionCheckWhenStart: 'Автоматическая проверка соединений при запуске',
+  autoIPCheckWhenStart: 'Автопроверка IP в обзоре и на глобусе',
+  autoConnectionCheckWhenStart: 'Автопроверка задержки сайтов из браузера',
   networkInfo: 'Информация о сети',
   autoSwitchTheme: 'Автоматический темы',
   customBackgroundURL: 'URL фона',
@@ -559,6 +559,12 @@ const ru: LANG_MESSAGE = {
   diagPreview: 'Просмотреть JSON',
   diagSave: 'Скачать отчёт JSON',
   diagInactive: 'Не запущен',
+  browserChecks: 'Проверки из браузера',
+  browserHint:
+    'Четыре сайта, всего {count} запросов за тест задержки. Публичный IP проверяется отдельно. Тайм-аут каждого запроса — {timeout} с. Результаты не влияют на пинги ядра.',
+  browserRounds: 'Замеров на сайт',
+  browserTimeout: 'Тайм-аут запроса, с',
+  browserGetIP: 'Узнать IP',
   networkSummary: 'Сводка сети',
   summaryOffline: 'Серверы, недоступные хотя бы по одному URL',
   summaryClients: 'Активные устройства',

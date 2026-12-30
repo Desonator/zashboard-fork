@@ -1,37 +1,25 @@
-const getLatencyFromUrlAPI = (url: string) => {
-  return new Promise<number>((resolve) => {
-    const startTime = performance.now()
-    const img = document.createElement('img')
-    img.src = url + '?_=' + new Date().getTime()
-    img.style.display = 'none'
-    img.onload = () => {
-      const endTime = performance.now()
-      img.remove()
-
-      resolve(endTime - startTime)
+const measure = (url: string) => (signal: AbortSignal, timeoutMs: number) =>
+  new Promise<number>((resolve) => {
+    if (signal.aborted) return resolve(0)
+    const img = new Image()
+    const start = performance.now()
+    const finish = (value: number) => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', cancel)
+      img.onload = img.onerror = null
+      img.removeAttribute('src')
+      resolve(value)
     }
-    img.onerror = () => {
-      img.remove()
-
-      resolve(0)
-    }
-
-    document.body.appendChild(img)
+    const cancel = () => finish(0)
+    const timer = setTimeout(cancel, timeoutMs)
+    signal.addEventListener('abort', cancel, { once: true })
+    img.onload = () => finish(Math.max(1, Math.round(performance.now() - start)))
+    img.onerror = cancel
+    img.referrerPolicy = 'no-referrer'
+    img.src = url + '?_=' + Date.now()
   })
-}
 
-export const getCloudflareLatencyAPI = () => {
-  return getLatencyFromUrlAPI('https://www.cloudflare.com/favicon.ico')
-}
-
-export const getYouTubeLatencyAPI = () => {
-  return getLatencyFromUrlAPI('https://yt3.ggpht.com/favicon.ico')
-}
-
-export const getGithubLatencyAPI = () => {
-  return getLatencyFromUrlAPI('https://github.githubassets.com/favicon.ico')
-}
-
-export const getBaiduLatencyAPI = () => {
-  return getLatencyFromUrlAPI('https://apps.bdimg.com/favicon.ico')
-}
+export const getCloudflareLatencyAPI = measure('https://www.cloudflare.com/favicon.ico')
+export const getYouTubeLatencyAPI = measure('https://yt3.ggpht.com/favicon.ico')
+export const getGithubLatencyAPI = measure('https://github.githubassets.com/favicon.ico')
+export const getBaiduLatencyAPI = measure('https://apps.bdimg.com/favicon.ico')

@@ -554,6 +554,12 @@ const en = {
   diagPreview: 'Preview JSON',
   diagSave: 'Download JSON report',
   diagInactive: 'Inactive',
+  browserChecks: 'Browser checks',
+  browserHint:
+    'Four sites, {count} requests per latency test. Public IP is checked separately. Each request times out after {timeout}s. Core probes are independent.',
+  browserRounds: 'Samples per site',
+  browserTimeout: 'Browser request timeout (s)',
+  browserGetIP: 'Check IP',
   networkSummary: 'Network summary',
   summaryOffline: 'Unavailable on at least one URL',
   summaryClients: 'Active devices',

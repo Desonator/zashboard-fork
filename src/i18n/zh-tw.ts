@@ -528,6 +528,12 @@ const zhTW: LANG_MESSAGE = {
   diagPreview: '預覽 JSON',
   diagSave: '下載 JSON 報告',
   diagInactive: '未啟動',
+  browserChecks: '瀏覽器檢測',
+  browserHint:
+    '四個網站，每次延遲測試共 {count} 個請求。公網 IP 另行檢測。每個請求逾時 {timeout} 秒。與核心測速相互獨立。',
+  browserRounds: '每站檢測次數',
+  browserTimeout: '瀏覽器請求逾時（秒）',
+  browserGetIP: '查詢 IP',
   networkSummary: '網路概覽',
   summaryOffline: '至少一個 URL 不可用',
   summaryClients: '活躍裝置',

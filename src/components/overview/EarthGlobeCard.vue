@@ -120,7 +120,15 @@
         </div>
 
         <button
-          v-if="showRetry"
+          v-if="originStatus === 'idle'"
+          class="btn btn-sm pointer-events-auto"
+          data-testid="globe-ip"
+          @click="loadOrigin(true)"
+        >
+          {{ t('browserGetIP') }}
+        </button>
+        <button
+          v-if="showRetry && originStatus !== 'idle'"
           class="btn btn-sm btn-square pointer-events-auto"
           :aria-label="t('retry')"
           @click="retry"
@@ -346,12 +354,20 @@ import { activeConnections } from '@/assembly/connections'
 import SegmentedControl from '@/components/common/SegmentedControl.vue'
 import SelectInput from '@/components/common/SelectInput.vue'
 import { queryDNS } from '@/assembly/config'
-import { getPublicIPInfo, type IPInfo } from '@/api/geoip'
-import { getCachedPublicIPInfo } from '@/helper/overview'
+import { activeBackend } from '@/store/setup'
+import type { IPInfo } from '@/api/geoip'
+import { startIPCheck, getCachedPublicIPInfo } from '@/helper/overview'
 import { IP_INFO_API, IS_APPLE_DEVICE } from '@/constant'
 import { themeColorScheme } from '@/helper/theme'
 import { prettyBytesHelper } from '@/helper/utils'
-import { earthIPInfoAPI, earthProjection, earthVisualMode, language, theme } from '@/store/settings'
+import {
+  autoIPCheck,
+  earthIPInfoAPI,
+  earthProjection,
+  earthVisualMode,
+  language,
+  theme,
+} from '@/store/settings'
 import {
   ArrowPathIcon,
   ArrowsPointingInIcon,
@@ -394,7 +410,7 @@ const downloadedBytes = ref(0)
 const downloadTotalBytes = ref(DBIP_COMPRESSED_BYTES)
 const originIP = ref('')
 const originAPIInfo = ref<IPInfo | null>(null)
-const originStatus = ref<'loading' | 'ready' | 'error'>('loading')
+const originStatus = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 const showOriginIP = ref(false)
 const showCityLabels = ref(true)
 const rotationPaused = ref(false)
@@ -453,6 +469,7 @@ const isFlatMap = computed(() => earthProjection.value === '2d')
 const flatLook = computed(() => isFlatMap.value || earthVisualMode.value === 'flat')
 
 const displayedOriginIP = computed(() => {
+  if (originStatus.value === 'idle') return '—'
   if (originStatus.value === 'loading') return t('getting')
   if (originStatus.value === 'error') return t('testFailed')
   return showOriginIP.value ? originIP.value : maskIP(originIP.value)
@@ -658,8 +675,21 @@ const scheduleRouteRefresh = () => {
   }, 150)
 }
 
+let request: ReturnType<typeof startIPCheck> | undefined
+const stopOrigin = () => {
+  originRequestID++
+  request?.cancel()
+  request = undefined
+  originIP.value = ''
+  originStatus.value = 'idle'
+  originAPIInfo.value = null
+  showOriginIP.value = false
+  routeCount.value = 0
+  renderer.value?.setRoutes([])
+}
 const loadOrigin = async (force = false) => {
-  const requestID = ++originRequestID
+  stopOrigin()
+  const requestID = originRequestID
   const api = earthIPInfoAPI.value
   const cached = force ? null : getCachedPublicIPInfo(api)
 
@@ -671,14 +701,12 @@ const loadOrigin = async (force = false) => {
     return
   }
 
+  if (!force && !autoIPCheck.value) return
   originStatus.value = 'loading'
-  originIP.value = ''
-  originAPIInfo.value = null
-  routeCount.value = 0
-  renderer.value?.setRoutes([])
+  request = startIPCheck(api)
 
   try {
-    const result = await getPublicIPInfo(api)
+    const result = await request.result
 
     if (!isValidIP(result.ip)) throw new Error('Invalid origin IP')
     if (requestID !== originRequestID || api !== earthIPInfoAPI.value) return
@@ -692,6 +720,8 @@ const loadOrigin = async (force = false) => {
     originStatus.value = 'error'
     originIP.value = ''
     originAPIInfo.value = null
+  } finally {
+    if (requestID === originRequestID) request = undefined
   }
 }
 
@@ -770,6 +800,10 @@ const handleKeydown = (event: KeyboardEvent) => {
 }
 
 watch(activeConnections, scheduleRouteRefresh)
+watch(activeBackend, stopOrigin, { flush: 'sync' })
+watch(autoIPCheck, (enabled) => {
+  if (!enabled && originStatus.value === 'loading') stopOrigin()
+})
 watch(earthIPInfoAPI, () => void loadOrigin())
 watch(language, () => {
   locationCache.clear()
@@ -852,6 +886,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
+  stopOrigin()
   window.removeEventListener('keydown', handleKeydown)
   if (refreshTimer) clearTimeout(refreshTimer)
   if (zoomHintTimer) clearTimeout(zoomHintTimer)

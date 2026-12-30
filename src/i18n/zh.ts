@@ -528,6 +528,12 @@ const zh: LANG_MESSAGE = {
   diagPreview: '预览 JSON',
   diagSave: '下载 JSON 报告',
   diagInactive: '未启动',
+  browserChecks: '浏览器检测',
+  browserHint:
+    '四个站点，每次延迟测试共 {count} 个请求。公网 IP 单独检测。每个请求超时 {timeout} 秒。与内核测速相互独立。',
+  browserRounds: '每站检测次数',
+  browserTimeout: '浏览器请求超时（秒）',
+  browserGetIP: '查询 IP',
   networkSummary: '网络概览',
   summaryOffline: '至少一个 URL 不可用',
   summaryClients: '活跃设备',

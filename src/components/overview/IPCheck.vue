@@ -21,6 +21,8 @@
         </button>
         <button
           class="btn btn-ghost btn-xs btn-circle"
+          data-testid="browser-ip"
+          :aria-label="t('browserGetIP')"
           @click="getIPs"
         >
           <BoltIcon class="h-3.5 w-3.5" />
@@ -74,15 +76,22 @@
 
 <script setup lang="ts">
 import SelectInput from '@/components/common/SelectInput.vue'
-import { getPublicIPInfo, type IPInfo } from '@/api/geoip'
-import { ipCheckPrimaryResult, ipCheckSecondaryResult, type IPCheckResult } from '@/helper/overview'
+import { activeBackend } from '@/store/setup'
+import type { IPInfo } from '@/api/geoip'
+import {
+  startIPCheck,
+  clearIPResult,
+  ipCheckPrimaryResult,
+  ipCheckSecondaryResult,
+  type IPCheckResult,
+} from '@/helper/overview'
 import { IP_INFO_API } from '@/constant'
 import { useTooltip } from '@/composables/use-tooltip'
 import { autoIPCheck, ipCheckPrimaryAPI, ipCheckSecondaryAPI } from '@/store/settings'
 import { BoltIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
 import * as ipaddr from 'ipaddr.js'
 import type { Ref } from 'vue'
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -94,7 +103,29 @@ const handlerShowPrivacyTip = (e: Event) => {
 const apiOptions = Object.values(IP_INFO_API).map((value) => ({ value, label: value }))
 
 type Slot = 'primary' | 'secondary'
-const requestIDs: Record<Slot, number> = { primary: 0, secondary: 0 }
+const requests: Partial<Record<Slot, ReturnType<typeof startIPCheck>>> = {}
+const cancel = (slot: Slot) => {
+  requests[slot]?.cancel()
+  delete requests[slot]
+}
+const stop = () => {
+  if (requests.primary) ipCheckPrimaryResult.value = clearIPResult()
+  if (requests.secondary) ipCheckSecondaryResult.value = clearIPResult()
+  cancel('primary')
+  cancel('secondary')
+}
+onBeforeUnmount(stop)
+watch(
+  activeBackend,
+  () => {
+    stop()
+    showPrivacy.value = false
+  },
+  { flush: 'sync' },
+)
+watch(autoIPCheck, (enabled) => {
+  if (!enabled) stop()
+})
 
 const queryingResult = (api: IP_INFO_API): IPCheckResult => ({
   api,
@@ -147,17 +178,21 @@ const successResult = (info: IPInfo, api: IP_INFO_API): IPCheckResult => {
 
 const querySlot = async (slot: Slot, apiRef: Ref<IP_INFO_API>, resultRef: Ref<IPCheckResult>) => {
   const api = apiRef.value
-  const requestID = ++requestIDs[slot]
+  cancel(slot)
+  const request = startIPCheck(api)
+  requests[slot] = request
   resultRef.value = queryingResult(api)
 
   try {
-    const info = await getPublicIPInfo(api)
+    const info = await request.result
 
-    if (requestID !== requestIDs[slot] || api !== apiRef.value) return
+    if (request !== requests[slot] || api !== apiRef.value) return
     resultRef.value = successResult(info, api)
   } catch {
-    if (requestID !== requestIDs[slot] || api !== apiRef.value) return
+    if (request !== requests[slot] || api !== apiRef.value) return
     resultRef.value = failedResult(api)
+  } finally {
+    if (request === requests[slot]) delete requests[slot]
   }
 }
 
@@ -166,11 +201,13 @@ const getIPs = () => {
   void querySlot('secondary', ipCheckSecondaryAPI, ipCheckSecondaryResult)
 }
 
-watch(ipCheckPrimaryAPI, () => void querySlot('primary', ipCheckPrimaryAPI, ipCheckPrimaryResult))
-watch(
-  ipCheckSecondaryAPI,
-  () => void querySlot('secondary', ipCheckSecondaryAPI, ipCheckSecondaryResult),
-)
+const changed = (slot: Slot, api: Ref<IP_INFO_API>, result: Ref<IPCheckResult>) => {
+  cancel(slot)
+  result.value = clearIPResult()
+  if (autoIPCheck.value) void querySlot(slot, api, result)
+}
+watch(ipCheckPrimaryAPI, () => changed('primary', ipCheckPrimaryAPI, ipCheckPrimaryResult))
+watch(ipCheckSecondaryAPI, () => changed('secondary', ipCheckSecondaryAPI, ipCheckSecondaryResult))
 
 onMounted(() => {
   if (!autoIPCheck.value) return

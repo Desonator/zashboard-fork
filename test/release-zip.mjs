@@ -57,6 +57,7 @@ try {
     'devices-ui.mjs',
     'mobile-navigation.mjs',
     'network-summary.mjs',
+    'browser-checks.mjs',
     'panel-diagnostics.mjs',
     'closed-retention.mjs',
     'history-isolation.mjs',
