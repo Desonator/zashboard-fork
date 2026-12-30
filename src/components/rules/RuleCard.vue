@@ -11,7 +11,7 @@
         }"
         @click="clickHandler"
       >
-        <div class="min-h-5 leading-5">
+        <div class="min-h-5 leading-5 wrap-anywhere">
           <span class="text-base-content/50 text-xs tabular-nums">
             {{ index }}
           </span>

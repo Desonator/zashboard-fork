@@ -14,8 +14,11 @@
           class="toggle"
         />
       </SettingItem>
-      <SettingItem :setting-key="k.defaultTheme">
-        <div class="setting-item-label">
+      <SettingItem
+        class="flex-wrap"
+        :setting-key="k.defaultTheme"
+      >
+        <div class="setting-item-label min-w-min!">
           {{ $t('defaultTheme') }}
         </div>
         <div class="join">
@@ -33,17 +36,21 @@
         <CustomTheme v-model:value="customThemeModal" />
       </SettingItem>
       <SettingItem
+        class="flex-wrap"
         :setting-key="k.darkTheme"
         :when="autoTheme"
       >
-        <div class="setting-item-label">
+        <div class="setting-item-label min-w-min!">
           {{ $t('darkTheme') }}
         </div>
         <ThemeSelector v-model:value="darkTheme" />
       </SettingItem>
       <BackgroundSettings />
-      <SettingItem :setting-key="k.fonts">
-        <div class="setting-item-label">
+      <SettingItem
+        class="flex-wrap"
+        :setting-key="k.fonts"
+      >
+        <div class="setting-item-label min-w-min!">
           {{ $t('fonts') }}
         </div>
         <SelectInput
@@ -52,8 +59,11 @@
           :options="fontOptions.map((value) => ({ value, label: value }))"
         />
       </SettingItem>
-      <SettingItem :setting-key="k.emoji">
-        <div class="setting-item-label">Emoji</div>
+      <SettingItem
+        class="flex-wrap"
+        :setting-key="k.emoji"
+      >
+        <div class="setting-item-label min-w-min!">Emoji</div>
         <SelectInput
           class="select select-sm w-48"
           v-model="emoji"

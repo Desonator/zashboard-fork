@@ -8,7 +8,7 @@
       <input
         v-model="search"
         type="search"
-        class="input input-sm order-last min-w-0 flex-1 basis-full sm:order-none sm:basis-60"
+        class="input input-sm order-last min-w-0 flex-1 basis-full sm:order-none sm:basis-80"
         :placeholder="t('catalogHintSearch')"
         :aria-label="t('catalogHintSearch')"
       />
@@ -40,7 +40,7 @@
         <div class="flex items-start gap-2">
           <div class="min-w-0 flex-1">
             <h3 class="font-semibold break-all">{{ row.node.name }}</h3>
-            <div class="text-base-content/70 mt-1 text-xs break-all">
+            <div class="text-base-content/70 mt-1 text-xs wrap-anywhere">
               {{
                 [row.provider, row.node.type, row.node.udp && 'UDP', ipv6 && 'IPv6']
                   .filter(Boolean)

@@ -26,7 +26,7 @@ const ru: LANG_MESSAGE = {
   catalogTest: 'Проверить',
   catalogGroups: 'Группы',
   catalogSpread: 'Разброс',
-  catalogHintSearch: 'Сервер, группа, провайдер или протокол',
+  catalogHintSearch: 'Сервер, группа, провайдер, протокол',
   rules: 'Правила',
   devices: 'Устройства',
   deviceFilter: 'Фильтр устройств',

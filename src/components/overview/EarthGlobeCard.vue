@@ -3,11 +3,11 @@
     class="earth-globe-card base-container p-4"
     :class="{ 'earth-globe-card--expanded': expanded }"
   >
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="text-base-content/60 text-xs font-semibold tracking-wider uppercase">
         {{ t('earthGlobeTitle') }}
       </div>
-      <div class="flex items-center gap-1">
+      <div class="flex min-w-0 flex-wrap items-center gap-1">
         <SegmentedControl
           :title="t('earthProjection')"
           :model-value="earthProjection"
@@ -28,51 +28,53 @@
             { value: 'flat', label: t('earthVisualStyle_flat') },
           ]"
         />
-        <button
-          class="btn btn-ghost btn-sm btn-square"
-          :aria-label="t(showCityLabels ? 'earthHideCityLabels' : 'earthShowCityLabels')"
-          :title="t(showCityLabels ? 'earthHideCityLabels' : 'earthShowCityLabels')"
-          :aria-pressed="showCityLabels"
-          @click="toggleCityLabels"
-        >
-          <MapPinIcon
-            class="h-4 w-4"
-            :class="{ 'opacity-40': !showCityLabels }"
-          />
-        </button>
-        <button
-          v-if="!isFlatMap"
-          class="btn btn-ghost btn-sm btn-square"
-          :aria-label="t(rotationPaused ? 'earthResumeRotation' : 'earthPauseRotation')"
-          :title="t(rotationPaused ? 'earthResumeRotation' : 'earthPauseRotation')"
-          :aria-pressed="rotationPaused"
-          @click="toggleRotation"
-        >
-          <PlayIcon
-            v-if="rotationPaused"
-            class="h-4 w-4"
-          />
-          <PauseIcon
-            v-else
-            class="h-4 w-4"
-          />
-        </button>
-        <button
-          class="btn btn-ghost btn-sm btn-square"
-          :aria-label="t(expanded ? 'earthCollapse' : 'earthExpand')"
-          :title="t(expanded ? 'earthCollapse' : 'earthExpand')"
-          :aria-pressed="expanded"
-          @click="expanded = !expanded"
-        >
-          <ArrowsPointingInIcon
-            v-if="expanded"
-            class="h-4 w-4"
-          />
-          <ArrowsPointingOutIcon
-            v-else
-            class="h-4 w-4"
-          />
-        </button>
+        <div class="ml-auto flex items-center gap-1">
+          <button
+            class="btn btn-ghost btn-sm btn-square"
+            :aria-label="t(showCityLabels ? 'earthHideCityLabels' : 'earthShowCityLabels')"
+            :title="t(showCityLabels ? 'earthHideCityLabels' : 'earthShowCityLabels')"
+            :aria-pressed="showCityLabels"
+            @click="toggleCityLabels"
+          >
+            <MapPinIcon
+              class="h-4 w-4"
+              :class="{ 'opacity-40': !showCityLabels }"
+            />
+          </button>
+          <button
+            v-if="!isFlatMap"
+            class="btn btn-ghost btn-sm btn-square"
+            :aria-label="t(rotationPaused ? 'earthResumeRotation' : 'earthPauseRotation')"
+            :title="t(rotationPaused ? 'earthResumeRotation' : 'earthPauseRotation')"
+            :aria-pressed="rotationPaused"
+            @click="toggleRotation"
+          >
+            <PlayIcon
+              v-if="rotationPaused"
+              class="h-4 w-4"
+            />
+            <PauseIcon
+              v-else
+              class="h-4 w-4"
+            />
+          </button>
+          <button
+            class="btn btn-ghost btn-sm btn-square"
+            :aria-label="t(expanded ? 'earthCollapse' : 'earthExpand')"
+            :title="t(expanded ? 'earthCollapse' : 'earthExpand')"
+            :aria-pressed="expanded"
+            @click="expanded = !expanded"
+          >
+            <ArrowsPointingInIcon
+              v-if="expanded"
+              class="h-4 w-4"
+            />
+            <ArrowsPointingOutIcon
+              v-else
+              class="h-4 w-4"
+            />
+          </button>
+        </div>
       </div>
     </div>
 

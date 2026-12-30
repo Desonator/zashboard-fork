@@ -7,7 +7,7 @@
       class="grid gap-3 md:max-h-128 md:overflow-y-auto"
       :style="
         hasMultipleProvidersWithTraffic
-          ? `grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));`
+          ? `grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));`
           : 'grid-template-columns: 1fr;'
       "
     >
@@ -21,7 +21,7 @@
           </div>
           <div class="text-base-content/60 text-xs">{{ totalPercentage }}%</div>
         </div>
-        <div class="flex items-baseline gap-1.5">
+        <div class="flex flex-wrap items-baseline gap-1.5">
           <span class="text-2xl font-extralight tabular-nums">{{ totalUsedStr }}</span>
           <span class="text-base-content/60 text-sm">/ {{ totalTotalStr }}</span>
         </div>
@@ -44,12 +44,14 @@
         class="bg-base-200/30 flex flex-col gap-3 rounded-xl p-4"
       >
         <div class="flex items-center justify-between">
-          <div class="text-base-content/60 text-xs font-semibold tracking-wider uppercase">
+          <div
+            class="text-base-content/60 min-w-0 text-xs font-semibold tracking-wider wrap-anywhere uppercase"
+          >
             {{ provider.name }}
           </div>
           <div class="text-base-content/60 text-xs">{{ provider.percentage }}%</div>
         </div>
-        <div class="flex items-baseline gap-1.5">
+        <div class="flex flex-wrap items-baseline gap-1.5">
           <span class="text-2xl font-extralight tabular-nums">{{ provider.usedStr }}</span>
           <span class="text-base-content/60 text-sm">/ {{ provider.totalStr }}</span>
         </div>

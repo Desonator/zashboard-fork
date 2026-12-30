@@ -131,6 +131,15 @@ const connTooltipFormatter = (value: ChartTooltipParam[]) => {
   container-type: inline-size;
 }
 
+@container (max-width: 255px) {
+  .charts-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .charts-card-connections {
+    grid-column: span 1;
+  }
+}
+
 @container (min-width: 768px) {
   .charts-card-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

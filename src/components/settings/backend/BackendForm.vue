@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-3">
+  <div class="@container flex flex-col gap-3">
     <div class="flex flex-col gap-1">
       <label class="text-sm">{{ $t('backendType') }}</label>
       <SegmentedControl
@@ -10,8 +10,8 @@
       />
     </div>
 
-    <div class="flex gap-2">
-      <div class="flex w-24 flex-none flex-col gap-1">
+    <div class="flex flex-wrap gap-2">
+      <div class="flex w-full flex-none flex-col gap-1 @[20rem]:w-24">
         <label class="text-sm">{{ $t('protocol') }}</label>
         <SelectInput
           class="select select-sm w-full"

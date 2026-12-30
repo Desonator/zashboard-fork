@@ -1,6 +1,9 @@
 <template>
-  <SettingItem :setting-key="GENERAL_ITEM_KEYS.language">
-    <div class="setting-item-label">
+  <SettingItem
+    class="flex-wrap"
+    :setting-key="GENERAL_ITEM_KEYS.language"
+  >
+    <div class="setting-item-label min-w-min!">
       {{ $t('language') }}
     </div>
     <SelectInput
