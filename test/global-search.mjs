@@ -132,7 +132,7 @@ try {
     assert.equal(await p.evaluate("!!document.querySelector('[data-testid=global-search]')"), false)
     await p.evaluate("document.querySelector('[data-testid=global-open]').click()")
     const visible = () => p.evaluate("!!document.querySelector('[data-testid=global-search]')")
-    assert.ok(await waitFor(visible, { timeout: 6000 }))
+    assert.notEqual(await waitFor(visible, { timeout: 6000 }), null)
     await p.evaluate(`(()=>{
  const list=JSON.parse(localStorage.getItem('setup/api-list'))
  list.push({...list[0],uuid:'other'})
@@ -140,7 +140,7 @@ try {
  update('setup/api-list',JSON.stringify(list))
  update('setup/active-uuid','other')
 })()`)
-    assert.ok(await waitFor(async () => !(await visible()), { timeout: 6000 }))
+    assert.notEqual(await waitFor(async () => !(await visible()), { timeout: 6000 }), null)
     console.log('Existing shortcut priority and profile reset')
   } finally {
     await p.close()
