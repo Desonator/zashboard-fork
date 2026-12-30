@@ -41,6 +41,8 @@ const zh: LANG_MESSAGE = {
   exitHistoryHint: '按会话开始时间显示最近 12 组，最新在前。会话可能重叠。点击查看该组最新会话。',
   exitSimultaneous: '同时开始',
   exitChanged: '出口不同',
+  routeHop: '节点',
+  routeNoHopMatches: '当前和最近的会话中没有其他经过此节点的会话。',
   deviceFindIP: 'IP 或标签',
   deviceFindDomain: '域名、IP、规则或节点',
   devicesResume: '继续',

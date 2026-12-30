@@ -1,4 +1,4 @@
-import type { ClashConnectionRawMessage, ConnectionRawMessage } from '@/types'
+import type { ClashConnectionRawMessage, Connection } from '@/types'
 
 const reportedText = (value: unknown) =>
   typeof value === 'string' && value.trim() !== '-' ? value.trim() : ''
@@ -45,12 +45,17 @@ const domainKey = (metadata: ClashConnectionRawMessage['metadata']) =>
 // buffers without sorting the entire connections list or storing another history.
 export const recentClashRoutes = (
   selected: ClashConnectionRawMessage,
-  active: readonly ConnectionRawMessage[],
-  closed: readonly ConnectionRawMessage[],
+  active: readonly Connection[],
+  closed: readonly Connection[],
+  hop?: string,
 ) => {
   const domain = domainKey(selected.metadata)
   const source = reportedText(selected.metadata?.sourceIP)
-  const recent: { id: string; start: number; connection: ClashConnectionRawMessage }[] = []
+  const recent: {
+    id: string
+    start: number
+    connection: Connection & ClashConnectionRawMessage
+  }[] = []
   if (!domain || !source) return []
   for (const buffer of [active, closed]) {
     for (const item of buffer) {
@@ -59,7 +64,9 @@ export const recentClashRoutes = (
         !item.id ||
         item.id === selected.id ||
         reportedText(item.metadata?.sourceIP) !== source ||
-        domainKey(item.metadata) !== domain
+        domainKey(item.metadata) !== domain ||
+        (hop !== undefined &&
+          (!Array.isArray(item.chains) || !item.chains.some((name) => reportedText(name) === hop)))
       )
         continue
       const start = typeof item.start === 'number' ? item.start : Date.parse(item.start)
@@ -73,6 +80,7 @@ export const recentClashRoutes = (
   return recent.map(({ id, start, connection }) => ({
     id,
     start,
+    connection,
     network: reportedText(connection.metadata.network).toUpperCase(),
     route: explainClashConnectionRoute(connection),
   }))

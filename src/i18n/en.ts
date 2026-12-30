@@ -40,6 +40,8 @@ const en = {
     'Up to 12 runs by session start, newest first. Sessions may overlap. Select a run to inspect its latest session.',
   exitSimultaneous: 'Simultaneous',
   exitChanged: 'Different exit',
+  routeHop: 'Hop',
+  routeNoHopMatches: 'No other current or recent sessions through this hop.',
   deviceFindIP: 'IP or label',
   deviceFindDomain: 'Domain, IP, rule or node',
   devicesResume: 'Resume',

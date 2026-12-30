@@ -51,6 +51,12 @@
 
     <dt>{{ t('connectionRouteReportedChain') }}</dt>
     <dd>
+      <div
+        v-if="source && route.path.length"
+        class="text-base-content/70 mb-1 text-xs break-all"
+      >
+        {{ label || source }} ↓
+      </div>
       <ol
         v-if="route.path.length"
         data-testid="route-chain"
@@ -67,7 +73,20 @@
             aria-hidden="true"
             >→</span
           >
-          <span class="min-w-0 break-all">{{ hop }}</span>
+          <button
+            type="button"
+            data-testid="route-hop"
+            :aria-pressed="selectedHop === index"
+            :class="
+              selectedHop === index
+                ? 'bg-primary text-primary-content'
+                : 'bg-base-300/70 hover:bg-base-300'
+            "
+            class="min-w-0 cursor-pointer rounded-lg px-2 py-1 text-left break-all"
+            @click="selectHop(index)"
+          >
+            {{ hop }}
+          </button>
         </li>
       </ol>
       <span
@@ -106,13 +125,51 @@
     </template>
 
     <template #footer>
+      <div
+        v-if="selectedHop !== undefined"
+        class="bg-base-200 mt-3 rounded-lg p-2 text-xs"
+        data-testid="route-neighbors"
+      >
+        <div class="mb-1 flex items-center justify-between">
+          <span>{{ t('routeHop') }} {{ selectedHop + 1 }} / {{ route.path.length }}</span>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost"
+            @click="selectHop(selectedHop)"
+          >
+            {{ t('all') }}
+          </button>
+        </div>
+        <div class="break-all">
+          <template v-if="previous">{{ previous }} → </template>
+          <strong class="text-primary">{{ route.path[selectedHop] }}</strong>
+          <template v-if="route.path[selectedHop + 1]">
+            → {{ route.path[selectedHop + 1] }}</template
+          >
+          <template v-else-if="exit.kind !== 'unknown'">
+            · {{ t(exitLabels[exit.kind])
+            }}<template v-if="exit.kind === 'proxy' && exit.provider">
+              · {{ exit.provider }}</template
+            ></template
+          >
+        </div>
+      </div>
       <details
         v-if="source && (route.domain || route.sniffedDomain)"
         class="border-base-content/10 mt-3 border-t pt-2"
+        ref="comparison"
         data-testid="route-comparison"
         @toggle="compare"
       >
-        <summary class="text-primary cursor-pointer font-medium">{{ t('routeCompare') }}</summary>
+        <summary class="text-primary cursor-pointer font-medium">
+          {{ t('routeCompare')
+          }}<span
+            v-if="selectedHop !== undefined"
+            class="break-all"
+          >
+            · {{ route.path[selectedHop] }}</span
+          >
+        </summary>
         <p class="text-base-content/70 mt-1 text-xs">{{ t('routeCompareHint') }}</p>
         <ol
           v-if="recent.length"
@@ -121,25 +178,32 @@
           <li
             v-for="entry in recent"
             :key="entry.id"
-            class="py-2 text-xs break-all"
+            class="text-xs break-all"
           >
-            <div class="text-base-content/70">
-              {{ new Date(entry.start).toLocaleString() }} · {{ entry.network || t('unknown') }}
-            </div>
-            <div class="my-1 font-medium">
-              {{ entry.route.path.join(' → ') || t('connectionRouteNotReported') }}
-            </div>
-            {{
-              [entry.route.rule, entry.route.rulePayload].filter(Boolean).join(' · ') ||
-              t('connectionRouteNotReported')
-            }}
+            <button
+              type="button"
+              data-testid="route-alternative"
+              class="hover:bg-base-200 block w-full cursor-pointer rounded-lg px-1 py-2 text-left"
+              @click="handlerInfo(entry.connection)"
+            >
+              <span class="text-base-content/70 block">
+                {{ new Date(entry.start).toLocaleString() }} · {{ entry.network || t('unknown') }}
+              </span>
+              <span class="my-1 block font-medium">
+                {{ entry.route.path.join(' → ') || t('connectionRouteNotReported') }}
+              </span>
+              {{
+                [entry.route.rule, entry.route.rulePayload].filter(Boolean).join(' · ') ||
+                t('connectionRouteNotReported')
+              }}
+            </button>
           </li>
         </ol>
         <p
           v-else
           class="mt-2 text-xs"
         >
-          {{ t('routeNoMatches') }}
+          {{ t(selectedHop === undefined ? 'routeNoMatches' : 'routeNoHopMatches') }}
         </p>
       </details>
       <p class="text-base-content/60 mt-3 text-xs leading-relaxed">
@@ -157,7 +221,8 @@ import { explainClashConnectionRoute, recentClashRoutes } from '@/helper/clash-c
 import { observedClashEgress } from '@/helper/clash-egress'
 import { getManualIPLabel } from '@/helper/source-ip'
 import type { ClashConnectionRawMessage } from '@/types'
-import { computed, shallowRef } from 'vue'
+import { useConnections } from '@/composables/use-connections'
+import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConnectionDetailSection from './ConnectionDetailSection.vue'
 
@@ -181,9 +246,26 @@ const exitLabels = {
   unknown: 'unknown',
 } as const
 const recent = shallowRef<ReturnType<typeof recentClashRoutes>>([])
-const compare = (event: Event) => {
-  recent.value = (event.currentTarget as HTMLDetailsElement).open
-    ? recentClashRoutes(props.connection, activeConnections.value, closedConnections.value)
+const { handlerInfo } = useConnections()
+const comparison = ref<HTMLDetailsElement>()
+const selectedHop = ref<number>()
+const previous = computed(() =>
+  selectedHop.value ? route.value.path[selectedHop.value - 1] : label.value || source.value,
+)
+const compare = () => {
+  recent.value = comparison.value?.open
+    ? recentClashRoutes(
+        props.connection,
+        activeConnections.value,
+        closedConnections.value,
+        selectedHop.value === undefined ? undefined : route.value.path[selectedHop.value],
+      )
     : []
+}
+const selectHop = (index: number) => {
+  selectedHop.value = selectedHop.value === index ? undefined : index
+  if (!comparison.value) return
+  if (comparison.value.open) compare()
+  else comparison.value.open = true
 }
 </script>

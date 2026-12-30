@@ -220,3 +220,15 @@ assert.equal(
   12,
 )
 console.log('Exit history: returns, same-time exits, provider changes, unknown and bounded rows')
+
+assert.deepEqual(
+  recentClashRoutes(selected, active, closed, 'Node 1').map((r) => r.id),
+  ['1'],
+)
+assert.deepEqual(recentClashRoutes(selected, active, closed, 'Node'), [])
+assert.deepEqual(
+  recentClashRoutes(selected, active, closed, 'Auto').map((r) => r.id),
+  ['8', '7', '6', '5', '4'],
+)
+assert.deepEqual(recentClashRoutes(selected, [{ ...sample(1), chains: null }], [], 'Auto'), [])
+console.log('Inspector: exact hop match precedes the five-session limit')

@@ -166,6 +166,40 @@ try {
             assert.equal(await read(page, 'route-rule-payload'), 'streaming')
             assert.equal(await read(page, 'route-dns-mode'), 'fake-ip')
             assert.equal(await read(page, 'route-remote'), undefined)
+            const selectHop = (index) =>
+              page.evaluate(
+                `document.querySelectorAll('[data-testid=route-hop]')[${index}].click()`,
+              )
+            await selectHop(2)
+            assert.equal(
+              await page.evaluate(
+                "document.querySelectorAll('[data-testid=route-alternative]').length",
+              ),
+              0,
+            )
+            assert.ok((await read(page, 'route-neighbors')).includes('Auto'))
+            await selectHop(1)
+            assert.ok((await read(page, 'route-neighbors')).includes('Streaming'))
+            assert.ok((await read(page, 'route-neighbors')).includes('Node A'))
+            assert.equal(
+              await page.evaluate(
+                "document.querySelectorAll('[data-testid=route-alternative]').length",
+              ),
+              1,
+            )
+            assert.equal(
+              await page.evaluate(
+                "document.querySelector('[data-testid=connection-route]').scrollWidth<=document.querySelector('[data-testid=connection-route]').clientWidth+1",
+              ),
+              true,
+            )
+            await page.evaluate("document.querySelector('[data-testid=route-alternative]').click()")
+            await until(
+              async () => (await read(page, 'route-exit'))?.includes('DIRECT'),
+              'alternative inspector failed',
+            )
+            assert.deepEqual(await readHops(page), ['Auto', 'DIRECT'])
+            assert.equal(await read(page, 'route-neighbors'), undefined)
             break
           case 1:
             assert.match(

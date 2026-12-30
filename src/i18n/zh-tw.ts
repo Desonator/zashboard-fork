@@ -42,6 +42,8 @@ const zhTW: LANG_MESSAGE = {
     '按工作階段開始時間顯示最近 12 組，最新在前。工作階段可能重疊。點選檢視該組最新工作階段。',
   exitSimultaneous: '同時開始',
   exitChanged: '出口不同',
+  routeHop: '節點',
+  routeNoHopMatches: '目前和最近的工作階段中沒有其他經過此節點的工作階段。',
   deviceFindIP: 'IP 或標籤',
   deviceFindDomain: '網域、IP、規則或節點',
   devicesResume: '繼續',
