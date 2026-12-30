@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.30.39](https://github.com/Desonator/zashboard-fork/compare/v3.30.38...v3.30.39) (2026-12-30)
+
+* Restore manual dashboard updates and opt-in automatic updates for each controller profile.
+* Test unique servers across groups, inspect URL-specific probe history and compare Smart group latency trends.
+* Search the dashboard, customize mobile navigation and inspect device sessions by domain, route and observed exit.
+* Improve narrow-screen layouts, profile isolation, connection history limits and recovery after provider outages.
+
 ## [3.30.38](https://github.com/Desonator/zashboard-fork/compare/v3.30.37...v3.30.38) (2026-12-29)
 
 * Share pending latency tests across groups and update matching node cards together.
