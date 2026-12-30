@@ -5,9 +5,9 @@
     :style="{ paddingBottom }"
     data-testid="devices-page"
   >
-    <div class="mx-auto max-w-5xl px-3 pb-4 sm:px-5">
+    <div class="mx-auto max-w-5xl px-3 pt-3 pb-4 sm:px-5">
       <div
-        class="bg-base-100/95 sticky top-0 z-10 flex flex-wrap items-center gap-2 py-3 backdrop-blur"
+        class="bg-base-100/95 border-base-content/10 sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-3 rounded-xl border p-3 backdrop-blur sm:p-4"
       >
         <button
           v-if="selected"
@@ -19,7 +19,7 @@
         </button>
         <h1
           v-else
-          class="text-lg font-semibold"
+          class="mr-auto text-lg font-semibold whitespace-nowrap"
         >
           {{ t('devices') }} · {{ filtered.length }}
         </h1>
@@ -42,7 +42,7 @@
         <input
           type="search"
           v-model="query"
-          class="input input-sm min-w-0 flex-1 sm:ml-auto sm:max-w-72"
+          class="input input-sm min-w-0 flex-auto basis-40 sm:ml-auto sm:max-w-72"
           :class="live && 'max-sm:basis-full'"
           :aria-label="placeholder"
           :placeholder="placeholder"
@@ -54,41 +54,41 @@
         >
           {{ t('devicesResume') }}
         </button>
-      </div>
-      <div
-        v-if="!selected"
-        class="mb-3 grid grid-cols-2 gap-2 sm:max-w-md"
-      >
-        <select
-          class="select select-sm w-full min-w-0"
-          v-model="list.filter"
-          data-testid="device-filter"
-          :aria-label="t('deviceFilter')"
+        <div
+          v-if="!selected"
+          class="grid min-w-0 flex-auto basis-full grid-cols-2 gap-2 max-[400px]:grid-cols-1 lg:max-w-sm lg:basis-80"
         >
-          <option
-            v-for="key in deviceFilters"
-            :value="key"
-            :key="key"
+          <select
+            class="select select-sm w-full min-w-0"
+            v-model="list.filter"
+            data-testid="device-filter"
+            :aria-label="t('deviceFilter')"
           >
-            {{ t(filterLabels[key]) }}
-          </option>
-        </select>
-        <select
-          class="select select-sm w-full min-w-0"
-          v-model="list.sort"
-          data-testid="device-sort"
-          :aria-label="t('sortBy')"
-        >
-          <option
-            v-for="key in deviceSorts"
-            :value="key"
-            :key="key"
+            <option
+              v-for="key in deviceFilters"
+              :value="key"
+              :key="key"
+            >
+              {{ t(filterLabels[key]) }}
+            </option>
+          </select>
+          <select
+            class="select select-sm w-full min-w-0"
+            v-model="list.sort"
+            data-testid="device-sort"
+            :aria-label="t('sortBy')"
           >
-            {{ t(sortLabels[key]) }}
-          </option>
-        </select>
+            <option
+              v-for="key in deviceSorts"
+              :value="key"
+              :key="key"
+            >
+              {{ t(sortLabels[key]) }}
+            </option>
+          </select>
+        </div>
       </div>
-      <p class="text-base-content/70 mb-3 text-xs leading-relaxed">
+      <p class="text-base-content/70 mb-3 text-xs leading-relaxed text-pretty">
         {{ t(live ? 'summaryLiveHint' : 'devicesHint') }}
       </p>
       <div
@@ -102,7 +102,7 @@
           :type="selected ? undefined : 'button'"
           data-testid="device-card"
           :data-ip="device.ip"
-          class="border-base-content/10 bg-base-200/50 min-w-0 rounded-xl border p-4 text-left"
+          class="border-base-content/10 bg-base-200/50 flex min-w-0 flex-col rounded-xl border p-4 text-left"
           :class="!selected && 'hover:border-primary/60 cursor-pointer'"
           @click="!selected && choose(device.ip)"
         >
@@ -127,7 +127,7 @@
           >
             {{ device.ip }}
           </div>
-          <div class="my-3 grid grid-cols-2 gap-2 tabular-nums">
+          <div class="mt-auto grid grid-cols-2 gap-2 py-3 tabular-nums">
             <div
               v-for="stat in [
                 { key: 'download', speed: device.downloadSpeed, bytes: device.download, icon: '↓' },

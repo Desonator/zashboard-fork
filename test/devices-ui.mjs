@@ -66,6 +66,29 @@ try {
       await until('!!(' + nav + ')', 'devices navigation missing')
       await page.evaluate('(' + nav + ').click()')
       await until(cards + '.length===2', 'expected two client cards')
+      assert.ok(
+        await page.evaluate(`(() => {
+        const heading=document.querySelector('[data-testid=devices-page] h1')
+        const bar=heading.parentElement
+        const box=bar.getBoundingClientRect()
+        const controls=[heading, ...document.querySelectorAll('[data-testid=devices-page] input, [data-testid=devices-page] select')]
+        return parseFloat(getComputedStyle(bar).borderRadius)>0 &&
+          controls.length===4 && controls.every(el=>{
+            const r=el.getBoundingClientRect()
+            return r.left>=box.left+8 && r.right<=box.right-8 && r.top>=box.top+8 && r.bottom<=box.bottom-8
+          }) && bar.nextElementSibling.getBoundingClientRect().top>=box.bottom+8
+      })()`),
+        'device controls need padding inside one rounded header',
+      )
+      if (width >= 768) {
+        assert.ok(
+          await page.evaluate(`['[data-testid=device-card] > :first-child', '[data-testid=device-counts]'].every(selector=>{
+          const [a,b]=document.querySelectorAll(selector)
+          return Math.abs(a.getBoundingClientRect().top-b.getBoundingClientRect().top)<1
+        })`),
+          'device names and counters should align across cards with and without labels',
+        )
+      }
       assert.ok(await page.evaluate("document.body.innerText.includes('2001:db8::12')"))
       assert.match(
         await page.evaluate(
